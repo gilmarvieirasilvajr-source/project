@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { 
@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, Trophy, Calendar } from "lucide-react";
-import { format, startOfMonth, endOfMonth } from "date-fns";
+import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 export default function ReportsPage() {
@@ -36,7 +36,11 @@ export default function ReportsPage() {
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
   const [valorOrdinario, setValorOrdinario] = useState(100);
   const [valorExtra, setValorExtra] = useState(100);
-  const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
+  const [selectedMonth, setSelectedMonth] = useState('');
+
+  useEffect(() => {
+    setSelectedMonth(format(new Date(), 'yyyy-MM'));
+  }, []);
 
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees, isLoading: loadingEmployees } = useCollection(funcionariosQuery);
@@ -44,7 +48,7 @@ export default function ReportsPage() {
   const escalasQuery = useMemoFirebase(() => collection(db, 'escalasDiarias'), [db]);
   const { data: entries, isLoading: loadingEntries } = useCollection(escalasQuery);
 
-  if (loadingEmployees || loadingEntries) {
+  if (!selectedMonth || loadingEmployees || loadingEntries) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -235,7 +239,7 @@ export default function ReportsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Gerar PDF do Relatório?</AlertDialogTitle>
             <AlertDialogDescription>
-              Confirme a impressão do relatório de produtividade para o mês de {format(new Date(selectedMonth + '-02'), 'MMMM yyyy', { locale: ptBR })}.
+              Confirme a impressão do relatório de produtividade.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -10,17 +10,28 @@ import { Loader2, Printer, CalendarDays, ChevronLeft, ChevronRight } from "lucid
 import { cn } from "@/lib/utils";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const WEEKDAYS_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 export default function MonthlySchedule() {
   const db = useFirestore();
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState<Date | null>(null);
 
-  const monthStart = startOfMonth(currentDate);
-  const monthEnd = endOfMonth(currentDate);
-  const daysInMonth = eachDayOfInterval({ start: monthStart, end: monthEnd });
-  const monthLabel = format(currentDate, "MMMM yyyy", { locale: ptBR });
+  // Inicializa a data apenas no cliente para evitar erro de hidratação
+  useEffect(() => {
+    setCurrentDate(new Date());
+  }, []);
+
+  const monthStart = useMemo(() => currentDate ? startOfMonth(currentDate) : null, [currentDate]);
+  const monthEnd = useMemo(() => currentDate ? endOfMonth(currentDate) : null, [currentDate]);
+  const daysInMonth = useMemo(() => {
+    if (!monthStart || !monthEnd) return [];
+    return eachDayOfInterval({ start: monthStart, end: monthEnd });
+  }, [monthStart, monthEnd]);
+
+  const monthLabel = useMemo(() => currentDate ? format(currentDate, "MMMM yyyy", { locale: ptBR }) : "", [currentDate]);
 
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees, isLoading: loadingEmployees } = useCollection(funcionariosQuery);
@@ -42,21 +53,36 @@ export default function MonthlySchedule() {
     const existing = getDayEntries(employeeId, date).find(e => e.tipoTurnoId === type);
 
     if (existing) {
-      deleteDoc(doc(db, 'escalasDiarias', existing.id));
+      deleteDoc(doc(db, 'escalasDiarias', existing.id))
+        .catch(async () => {
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: `escalasDiarias/${existing.id}`,
+            operation: 'delete'
+          }));
+        });
       return;
     }
 
-    setDoc(docRef, {
+    const data = {
       id: docId,
       funcionarioId: employeeId,
       data: dateStr,
       tipoTurnoId: type,
       postoId: 'MANUAL',
       updatedAt: new Date().toISOString()
-    });
+    };
+
+    setDoc(docRef, data, { merge: true })
+      .catch(async () => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'write',
+          requestResourceData: data
+        }));
+      });
   };
 
-  if (loadingEmployees || loadingEntries) {
+  if (!currentDate || loadingEmployees || loadingEntries) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
