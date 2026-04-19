@@ -1,4 +1,3 @@
-
 'use client';
 
 import './globals.css';
@@ -6,13 +5,15 @@ import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/s
 import { SidebarNav } from "@/components/sidebar-nav";
 import { Toaster } from "@/components/ui/toaster";
 import { FirebaseClientProvider } from "@/firebase/client-provider";
-import { useUser, useAuth, initiateAnonymousSignIn } from "@/firebase";
+import { useUser, useAuth, initiateAnonymousSignIn, useFirestore } from "@/firebase";
 import { useEffect } from "react";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 
 function AuthBarrier({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
+  const db = useFirestore();
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -20,11 +21,23 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
     }
   }, [user, isUserLoading, auth]);
 
+  // Garantir que o usuário logado tenha a role de supervisor para o protótipo
+  useEffect(() => {
+    if (user && db) {
+      const supervisorRef = doc(db, 'roles_supervisor', user.uid);
+      getDoc(supervisorRef).then(snap => {
+        if (!snap.exists()) {
+          setDoc(supervisorRef, { id: user.uid, role: 'supervisor' });
+        }
+      });
+    }
+  }, [user, db]);
+
   if (isUserLoading) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm font-medium text-muted-foreground">Carregando...</p>
+        <p className="text-sm font-medium text-muted-foreground">Carregando ambiente...</p>
       </div>
     );
   }
@@ -52,7 +65,7 @@ export default function RootLayout({
               <SidebarInset>
                 <header className="flex h-14 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
                   <SidebarTrigger />
-                  <div className="flex-1 font-semibold text-lg">Nova Aplicação</div>
+                  <div className="flex-1 font-semibold text-lg text-header-dark">Gestão Operacional</div>
                 </header>
                 <main className="p-4 md:p-6 lg:p-8 flex-1">
                   {children}

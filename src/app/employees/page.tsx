@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, writeBatch, deleteDoc, setDoc } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
+import { collection, doc, writeBatch, setDoc } from 'firebase/firestore';
 import { INITIAL_EMPLOYEES_DATA } from '@/lib/mock-data';
 import { 
   Table, 
@@ -89,14 +89,21 @@ export default function EmployeesPage() {
     setIsEditDialogOpen(false);
   };
 
-  const handleDeleteEmployee = async (id: string) => {
-    if (!confirm("Deseja realmente excluir este funcionário?")) return;
-    deleteDoc(doc(db, 'funcionarios', id));
-    toast({ title: "Excluído", description: "Funcionário removido." });
+  const handleDeleteEmployee = (id: string) => {
+    if (!confirm("Deseja realmente excluir este funcionário? Esta ação não pode ser desfeita.")) return;
+    
+    const docRef = doc(db, 'funcionarios', id);
+    deleteDocumentNonBlocking(docRef);
+    
+    toast({ 
+      variant: "destructive",
+      title: "Funcionário Excluído", 
+      description: "O registro foi removido do banco de dados." 
+    });
   };
 
   const loadDefaultEmployees = async () => {
-    if (!confirm(`Importar lista de vigilantes?`)) return;
+    if (!confirm(`Deseja importar a lista padrão de Vigilantes para o sistema?`)) return;
     setIsLoadingBatch(true);
     const batch = writeBatch(db);
     try {
@@ -110,7 +117,9 @@ export default function EmployeesPage() {
         }, { merge: true });
       });
       await batch.commit();
-      toast({ title: "Sucesso", description: "Lista carregada." });
+      toast({ title: "Importação Concluída", description: "A lista de vigilantes foi carregada com sucesso." });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Erro na Importação", description: "Não foi possível carregar a lista." });
     } finally {
       setIsLoadingBatch(false);
     }
@@ -137,7 +146,7 @@ export default function EmployeesPage() {
         <div className="space-y-1">
           <p className="text-[10px] font-bold text-muted-foreground tracking-widest uppercase">Cadastro</p>
           <h1 className="text-4xl font-bold text-[#111827]">Funcionários</h1>
-          <p className="text-sm text-muted-foreground">Gerencie os funcionários que aparecem na escala.</p>
+          <p className="text-sm text-muted-foreground">Gerencie a base de dados dos colaboradores da unidade.</p>
         </div>
 
         <div className="flex gap-3">
@@ -148,7 +157,7 @@ export default function EmployeesPage() {
             className="h-12 px-6"
           >
             {isLoadingBatch ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Database className="h-4 w-4 mr-2" />}
-            Base Inicial
+            Carregar Lista (VIGILANTES)
           </Button>
 
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
@@ -163,7 +172,7 @@ export default function EmployeesPage() {
               <form onSubmit={handleAddEmployee} className="space-y-4 py-4">
                 <div className="space-y-2">
                   <Label>Nome Completo</Label>
-                  <Input value={name} onChange={(e) => setName(e.target.value)} required />
+                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Adriano Bomb" required />
                 </div>
                 <div className="space-y-2">
                   <Label>Função</Label>
@@ -172,10 +181,11 @@ export default function EmployeesPage() {
                     <SelectContent>
                       <SelectItem value="VIGILANTE">VIGILANTE</SelectItem>
                       <SelectItem value="SUPERVISOR">SUPERVISOR</SelectItem>
+                      <SelectItem value="COORDENADOR">COORDENADOR</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-                <DialogFooter><Button type="submit" className="bg-[#111827]">Salvar</Button></DialogFooter>
+                <DialogFooter><Button type="submit" className="bg-[#111827]">Salvar Registro</Button></DialogFooter>
               </form>
             </DialogContent>
           </Dialog>
@@ -208,13 +218,25 @@ export default function EmployeesPage() {
                 <TableRow key={emp.id} className="group hover:bg-slate-50 border-b last:border-0">
                   <TableCell className="p-4 text-muted-foreground font-medium">{index + 1}</TableCell>
                   <TableCell className="p-4 font-semibold text-[#111827]">{emp.nome}</TableCell>
-                  <TableCell className="p-4 text-muted-foreground font-medium">{emp.cargo}</TableCell>
+                  <TableCell className="p-4 text-muted-foreground font-medium uppercase text-[11px] tracking-wider">{emp.cargo}</TableCell>
                   <TableCell className="p-4 text-right">
                     <div className="flex justify-end gap-2">
-                      <Button variant="ghost" size="icon" onClick={() => openEditDialog(emp)} className="h-8 w-8 hover:bg-slate-200">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => openEditDialog(emp)} 
+                        className="h-8 w-8 hover:bg-slate-200"
+                        title="Editar"
+                      >
                         <Pencil className="h-4 w-4 text-slate-600" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDeleteEmployee(emp.id)} className="h-8 w-8 hover:bg-red-50">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => handleDeleteEmployee(emp.id)} 
+                        className="h-8 w-8 hover:bg-red-50"
+                        title="Excluir"
+                      >
                         <Trash2 className="h-4 w-4 text-red-400" />
                       </Button>
                     </div>
@@ -224,7 +246,7 @@ export default function EmployeesPage() {
               {filteredEmployees.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic">
-                    Nenhum funcionário encontrado.
+                    Nenhum funcionário encontrado na base.
                   </TableCell>
                 </TableRow>
               )}
@@ -248,10 +270,11 @@ export default function EmployeesPage() {
                 <SelectContent>
                   <SelectItem value="VIGILANTE">VIGILANTE</SelectItem>
                   <SelectItem value="SUPERVISOR">SUPERVISOR</SelectItem>
+                  <SelectItem value="COORDENADOR">COORDENADOR</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            <DialogFooter><Button type="submit" className="bg-[#111827]">Atualizar</Button></DialogFooter>
+            <DialogFooter><Button type="submit" className="bg-[#111827]">Atualizar Dados</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
