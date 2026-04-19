@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useCollection, useFirestore, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
-import { collection, doc, writeBatch, setDoc } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, doc, writeBatch, setDoc, deleteDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 import { INITIAL_EMPLOYEES_DATA } from '@/lib/mock-data';
 import { 
   Table, 
@@ -55,17 +57,25 @@ export default function EmployeesPage() {
 
   const handleAddEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || !db) return;
 
     const id = name.toLowerCase().replace(/\s/g, '_') + '_' + Date.now();
     const docRef = doc(db, 'funcionarios', id);
-
-    setDoc(docRef, {
+    const data = {
       id,
       nome: name,
       cargo: role,
       dataAdmissao: new Date().toISOString().split('T')[0]
-    });
+    };
+
+    setDoc(docRef, data)
+      .catch(async () => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'create',
+          requestResourceData: data
+        }));
+      });
     
     toast({ title: "Sucesso", description: "Funcionário cadastrado." });
     setIsAddDialogOpen(false);
@@ -75,25 +85,41 @@ export default function EmployeesPage() {
 
   const handleUpdateEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEmployee || !name.trim()) return;
+    if (!selectedEmployee || !name.trim() || !db) return;
 
     const docRef = doc(db, 'funcionarios', selectedEmployee.id);
-
-    setDoc(docRef, {
+    const data = {
       ...selectedEmployee,
       nome: name,
       cargo: role
-    }, { merge: true });
+    };
+
+    setDoc(docRef, data, { merge: true })
+      .catch(async () => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'update',
+          requestResourceData: data
+        }));
+      });
     
     toast({ title: "Sucesso", description: "Dados atualizados." });
     setIsEditDialogOpen(false);
   };
 
   const handleDeleteEmployee = (id: string) => {
+    if (!db) return;
     if (!confirm("Deseja realmente excluir este funcionário? Esta ação não pode ser desfeita.")) return;
     
     const docRef = doc(db, 'funcionarios', id);
-    deleteDocumentNonBlocking(docRef);
+    
+    deleteDoc(docRef)
+      .catch(async () => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'delete'
+        }));
+      });
     
     toast({ 
       variant: "destructive",
@@ -103,6 +129,7 @@ export default function EmployeesPage() {
   };
 
   const loadDefaultEmployees = async () => {
+    if (!db) return;
     if (!confirm(`Deseja importar a lista padrão de Vigilantes para o sistema?`)) return;
     setIsLoadingBatch(true);
     const batch = writeBatch(db);
