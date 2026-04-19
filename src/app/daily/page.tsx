@@ -3,12 +3,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, setDoc, deleteDoc, query, where, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Pin, Sun, Moon, Printer, Database, AlertCircle } from "lucide-react";
+import { Loader2, Pin, Sun, Moon, Printer, Database, AlertCircle, ClipboardList } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
@@ -45,14 +45,14 @@ export default function DailyLaunchPage() {
       return;
     }
 
-    // VALIDAÇÃO: Impedir o mesmo funcionário em postos diferentes no mesmo dia
-    const conflito = dayEntries?.find(e => 
+    // 1. Verificar se o funcionário já está escalado em OUTRO posto hoje
+    const conflitoOutroPosto = dayEntries?.find(e => 
       e.funcionarioId === employeeId && 
       e.postoId !== postoId
     );
 
-    if (conflito) {
-      const nomePostoConflito = postos?.find(p => p.id === conflito.postoId)?.nome || "outro posto";
+    if (conflitoOutroPosto) {
+      const nomePostoConflito = postos?.find(p => p.id === conflitoOutroPosto.postoId)?.nome || "outro posto";
       toast({
         variant: "destructive",
         title: "Conflito de Escala",
@@ -61,19 +61,27 @@ export default function DailyLaunchPage() {
       return;
     }
 
+    // 2. Determinar o tipo de turno: Se ele já tem um lançamento neste posto hoje, o segundo é EXTRA
+    const jaPossuiLancamento = dayEntries?.some(e => 
+      e.funcionarioId === employeeId && 
+      e.id !== docId // Ignorar o próprio documento que estamos editando
+    );
+
+    const tipoTurnoId = jaPossuiLancamento ? 'EXTRA' : 'ORDIN';
+
     setDoc(docRef, {
       id: docId,
       postoId: postoId,
       data: selectedDate,
       funcionarioId: employeeId,
-      tipoTurnoId: periodo === 'DIA' ? 'ORDIN' : 'EXTRA',
+      tipoTurnoId: tipoTurnoId,
       periodo: periodo,
       updatedAt: new Date().toISOString()
     });
     
     toast({
-      title: "Escala Atualizada",
-      description: `Lançamento realizado com sucesso.`,
+      title: jaPossuiLancamento ? "Extra Lançado" : "Escala Atualizada",
+      description: `${employees?.find(e => e.id === employeeId)?.nome} escalado como ${tipoTurnoId}.`,
     });
   };
 
@@ -102,7 +110,10 @@ export default function DailyLaunchPage() {
     <div className="space-y-6 max-w-2xl mx-auto pb-12">
       <div className="flex flex-col gap-4 bg-white p-6 rounded-xl border shadow-sm print:hidden">
         <div className="flex justify-between items-center">
-          <h1 className="text-xl font-bold uppercase tracking-tighter">Configuração do Quadro</h1>
+          <h1 className="text-xl font-bold flex items-center gap-2 uppercase tracking-tighter">
+            <ClipboardList className="h-6 w-6 text-header-dark" />
+            Portal Web - Lançamentos
+          </h1>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => window.print()}>
               <Printer className="h-4 w-4 mr-2" /> Imprimir
@@ -172,19 +183,30 @@ export default function DailyLaunchPage() {
                         <SelectContent>
                           <SelectItem value="NONE">Vago / ?</SelectItem>
                           {sortedEmployees.map(emp => {
+                            // Desabilitar apenas se estiver em OUTRO posto. 
+                            // Se for no mesmo posto, permitimos (será EXTRA)
                             const jaEscaladoEmOutro = dayEntries?.find(e => e.funcionarioId === emp.id && e.postoId !== posto.id);
+                            const jaEscaladoNestePosto = dayEntries?.find(e => e.funcionarioId === emp.id && e.postoId === posto.id);
+                            
                             return (
                               <SelectItem key={emp.id} value={emp.id} disabled={!!jaEscaladoEmOutro}>
-                                {emp.nome} {jaEscaladoEmOutro ? `(Escalado em ${postos?.find(p => p.id === jaEscaladoEmOutro.postoId)?.nome})` : ''}
+                                {emp.nome} 
+                                {jaEscaladoEmOutro ? ` (Ocupado: ${postos?.find(p => p.id === jaEscaladoEmOutro.postoId)?.nome})` : ''}
+                                {jaEscaladoNestePosto ? ' (VAI SER EXTRA)' : ''}
                               </SelectItem>
                             );
                           })}
                         </SelectContent>
                       </Select>
                     </div>
-                    <span className="hidden print:inline text-[11px] font-bold">
-                      {sortedEmployees.find(e => e.id === dayEntry?.funcionarioId)?.nome || "Vago / ?"}
-                    </span>
+                    <div className="flex flex-col">
+                      <span className="hidden print:inline text-[11px] font-bold">
+                        {sortedEmployees.find(e => e.id === dayEntry?.funcionarioId)?.nome || "Vago / ?"}
+                      </span>
+                      {dayEntry?.tipoTurnoId === 'EXTRA' && (
+                        <span className="text-[8px] font-black text-red-600 uppercase leading-none">(EXTRA)</span>
+                      )}
+                    </div>
                   </div>
 
                   {/* TURNO NOITE */}
@@ -202,18 +224,27 @@ export default function DailyLaunchPage() {
                           <SelectItem value="NONE">Vago / ?</SelectItem>
                           {sortedEmployees.map(emp => {
                             const jaEscaladoEmOutro = dayEntries?.find(e => e.funcionarioId === emp.id && e.postoId !== posto.id);
+                            const jaEscaladoNestePosto = dayEntries?.find(e => e.funcionarioId === emp.id && e.postoId === posto.id);
+                            
                             return (
                               <SelectItem key={emp.id} value={emp.id} disabled={!!jaEscaladoEmOutro}>
-                                {emp.nome} {jaEscaladoEmOutro ? `(Escalado em ${postos?.find(p => p.id === jaEscaladoEmOutro.postoId)?.nome})` : ''}
+                                {emp.nome}
+                                {jaEscaladoEmOutro ? ` (Ocupado: ${postos?.find(p => p.id === jaEscaladoEmOutro.postoId)?.nome})` : ''}
+                                {jaEscaladoNestePosto ? ' (VAI SER EXTRA)' : ''}
                               </SelectItem>
                             );
                           })}
                         </SelectContent>
                       </Select>
                     </div>
-                    <span className="hidden print:inline text-[11px] font-bold">
-                      {sortedEmployees.find(e => e.id === nightEntry?.funcionarioId)?.nome || "Vago / ?"}
-                    </span>
+                    <div className="flex flex-col">
+                      <span className="hidden print:inline text-[11px] font-bold">
+                        {sortedEmployees.find(e => e.id === nightEntry?.funcionarioId)?.nome || "Vago / ?"}
+                      </span>
+                      {nightEntry?.tipoTurnoId === 'EXTRA' && (
+                        <span className="text-[8px] font-black text-red-600 uppercase leading-none">(EXTRA)</span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
