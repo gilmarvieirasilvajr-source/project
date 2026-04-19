@@ -75,7 +75,7 @@ export const INITIAL_EMPLOYEES_DATA = [
     { dia: 23, tipo: "ORDIN" }
   ]},
   { nome: "Ednaldo", cargo: "VIGILANTE", escalas: [] },
-  { nome: "Nilson Sec", cargo: "VIGILANTE", escalas: [] },
+  { nome: "Nilson", cargo: "VIGILANTE", escalas: [] },
   { nome: "Carlos", cargo: "VIGILANTE", escalas: [] },
   { nome: "kleyton", cargo: "VIGILANTE", escalas: [
     { dia: 24, tipo: "EXTRA" }

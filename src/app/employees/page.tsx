@@ -110,19 +110,20 @@ export default function EmployeesPage() {
   };
 
   const loadDefaultEmployees = async () => {
-    if (!confirm("Isso irá cadastrar todos os funcionários da lista padrão como VIGILANTES. Continuar?")) return;
+    if (!confirm(`Isso irá cadastrar ${INITIAL_EMPLOYEES_DATA.length} funcionários como VIGILANTES. Continuar?`)) return;
     
     setIsLoadingBatch(true);
     const batch = writeBatch(db);
     
     try {
-      INITIAL_EMPLOYEES_DATA.forEach((empData) => {
-        const id = empData.nome.toLowerCase().replace(/\s/g, '_');
+      INITIAL_EMPLOYEES_DATA.forEach((empData, index) => {
+        // Usar index para garantir IDs únicos caso nomes se repitam (ex: Nilson)
+        const id = `${empData.nome.toLowerCase().replace(/\s/g, '_')}_${index}`;
         const docRef = doc(db, 'funcionarios', id);
         batch.set(docRef, {
           id,
           nome: empData.nome,
-          cargo: "VIGILANTE",
+          cargo: empData.cargo, // Usa o cargo definido no mock (VIGILANTE)
           dataAdmissao: new Date().toISOString().split('T')[0]
         }, { merge: true });
       });

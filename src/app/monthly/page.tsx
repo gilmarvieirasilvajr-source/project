@@ -59,8 +59,9 @@ export default function MonthlySchedule() {
     try {
       toast({ title: "Iniciando carga...", description: "Populando funcionários e escalas da imagem." });
       
-      for (const data of INITIAL_EMPLOYEES_DATA) {
-        const empId = data.nome.toLowerCase().replace(/\s/g, '_');
+      INITIAL_EMPLOYEES_DATA.forEach((data, index) => {
+        // Usar index para IDs únicos
+        const empId = `${data.nome.toLowerCase().replace(/\s/g, '_')}_${index}`;
         const empRef = doc(db, 'funcionarios', empId);
         
         batch.set(empRef, {
@@ -83,7 +84,7 @@ export default function MonthlySchedule() {
             postoId: 'PADRAO'
           });
         }
-      }
+      });
 
       await batch.commit();
       toast({ title: "Sucesso!", description: "Dados da imagem carregados com sucesso." });
