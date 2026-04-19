@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -31,8 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Users, UserPlus, Pencil, Trash2, Loader2, Search, Database, UserCheck } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, Search, Database } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 export default function EmployeesPage() {
@@ -49,10 +47,11 @@ export default function EmployeesPage() {
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees, isLoading } = useCollection(funcionariosQuery);
 
-  const filteredEmployees = employees?.filter(emp => 
+  const sortedEmployees = employees?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
+  const filteredEmployees = sortedEmployees.filter(emp => 
     emp.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
     emp.cargo.toLowerCase().includes(searchTerm.toLowerCase())
-  ).sort((a, b) => a.nome.localeCompare(b.nome));
+  );
 
   const handleAddEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,7 +67,7 @@ export default function EmployeesPage() {
       dataAdmissao: new Date().toISOString().split('T')[0]
     });
     
-    toast({ title: "Sucesso", description: "Funcionário cadastrado com sucesso." });
+    toast({ title: "Sucesso", description: "Funcionário cadastrado." });
     setIsAddDialogOpen(false);
     setName('');
     setRole('VIGILANTE');
@@ -92,33 +91,26 @@ export default function EmployeesPage() {
 
   const handleDeleteEmployee = async (id: string) => {
     if (!confirm("Deseja realmente excluir este funcionário?")) return;
-
     deleteDoc(doc(db, 'funcionarios', id));
     toast({ title: "Excluído", description: "Funcionário removido." });
   };
 
   const loadDefaultEmployees = async () => {
-    if (!confirm(`Isso irá cadastrar os ${INITIAL_EMPLOYEES_DATA.length} funcionários da lista como VIGILANTES. Continuar?`)) return;
-    
+    if (!confirm(`Importar lista de vigilantes?`)) return;
     setIsLoadingBatch(true);
     const batch = writeBatch(db);
-    
     try {
       INITIAL_EMPLOYEES_DATA.forEach((empData, index) => {
         const id = `${empData.nome.toLowerCase().replace(/\s/g, '_')}_${index}`;
-        const docRef = doc(db, 'funcionarios', id);
-        batch.set(docRef, {
+        batch.set(doc(db, 'funcionarios', id), {
           id,
           nome: empData.nome,
           cargo: "VIGILANTE",
           dataAdmissao: new Date().toISOString().split('T')[0]
         }, { merge: true });
       });
-
       await batch.commit();
-      toast({ title: "Atualização Concluída", description: "Todos os funcionários foram cadastrados." });
-    } catch (error) {
-      toast({ variant: "destructive", title: "Erro", description: "Erro ao realizar carga em massa." });
+      toast({ title: "Sucesso", description: "Lista carregada." });
     } finally {
       setIsLoadingBatch(false);
     }
@@ -140,159 +132,126 @@ export default function EmployeesPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-header-dark flex items-center gap-2">
-            <Users className="h-8 w-8" />
-            Funcionários ({employees?.length || 0})
-          </h1>
-          <p className="text-muted-foreground">Gestão da equipe de vigilância patrimonial</p>
+    <div className="max-w-6xl mx-auto space-y-8">
+      <div className="flex justify-between items-end">
+        <div className="space-y-1">
+          <p className="text-[10px] font-bold text-muted-foreground tracking-widest uppercase">Cadastro</p>
+          <h1 className="text-4xl font-bold text-[#111827]">Funcionários</h1>
+          <p className="text-sm text-muted-foreground">Gerencie os funcionários que aparecem na escala.</p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex gap-3">
           <Button 
             variant="outline" 
             onClick={loadDefaultEmployees} 
             disabled={isLoadingBatch}
-            className="border-header-dark text-header-dark hover:bg-header-dark/10"
+            className="h-12 px-6"
           >
             {isLoadingBatch ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Database className="h-4 w-4 mr-2" />}
-            Carregar Lista (VIGILANTES)
+            Base Inicial
           </Button>
 
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-header-dark hover:bg-header-dark/90">
-                <UserPlus className="h-4 w-4 mr-2" />
-                Novo Funcionário
+              <Button className="h-12 px-6 bg-[#111827] hover:bg-[#1f2937]">
+                <Plus className="h-4 w-4 mr-2" />
+                Novo funcionário
               </Button>
             </DialogTrigger>
             <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Novo Colaborador</DialogTitle>
-              </DialogHeader>
+              <DialogHeader><DialogTitle>Novo Funcionário</DialogTitle></DialogHeader>
               <form onSubmit={handleAddEmployee} className="space-y-4 py-4">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Nome Completo</Label>
-                  <Input 
-                    id="name" 
-                    placeholder="Ex: Adriano Bomb" 
-                    value={name} 
-                    onChange={(e) => setName(e.target.value)} 
-                    required
-                  />
+                  <Label>Nome Completo</Label>
+                  <Input value={name} onChange={(e) => setName(e.target.value)} required />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="role">Função</Label>
+                  <Label>Função</Label>
                   <Select value={role} onValueChange={setRole}>
-                    <SelectTrigger id="role">
-                      <SelectValue placeholder="Selecione a função" />
-                    </SelectTrigger>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="VIGILANTE">VIGILANTE</SelectItem>
                       <SelectItem value="SUPERVISOR">SUPERVISOR</SelectItem>
-                      <SelectItem value="COORDENADOR">COORDENADOR</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-                <DialogFooter>
-                  <Button type="submit" className="bg-header-dark">Salvar</Button>
-                </DialogFooter>
+                <DialogFooter><Button type="submit" className="bg-[#111827]">Salvar</Button></DialogFooter>
               </form>
             </DialogContent>
           </Dialog>
         </div>
       </div>
 
-      <Card className="border-2 shadow-sm">
-        <CardHeader className="pb-3 border-b bg-muted/20">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Buscar funcionário por nome ou função..." 
-              className="pl-10 max-w-md border-2"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
+      <div className="space-y-4">
+        <div className="relative max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input 
+            placeholder="Buscar por nome ou cargo..." 
+            className="pl-10 h-10 bg-[#f9fafb] border-slate-200"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+
+        <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
           <Table>
-            <TableHeader className="bg-muted/50">
-              <TableRow>
-                <TableHead className="font-bold text-header-dark uppercase text-[10px] tracking-wider">Nome do Colaborador</TableHead>
-                <TableHead className="font-bold text-header-dark uppercase text-[10px] tracking-wider">Cargo / Função</TableHead>
-                <TableHead className="text-right font-bold text-header-dark uppercase text-[10px] tracking-wider">Ações</TableHead>
+            <TableHeader className="bg-[#f9fafb]">
+              <TableRow className="hover:bg-transparent border-b">
+                <TableHead className="w-16 text-[#64748b] font-bold text-xs uppercase p-4">#</TableHead>
+                <TableHead className="text-[#64748b] font-bold text-xs uppercase p-4">Nome</TableHead>
+                <TableHead className="text-[#64748b] font-bold text-xs uppercase p-4">Cargo</TableHead>
+                <TableHead className="text-right text-[#64748b] font-bold text-xs uppercase p-4">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredEmployees?.map((emp) => (
-                <TableRow key={emp.id} className="hover:bg-muted/20">
-                  <TableCell className="font-medium flex items-center gap-2">
-                    <UserCheck className="h-4 w-4 text-muted-foreground" />
-                    {emp.nome}
-                  </TableCell>
-                  <TableCell>
-                    <span className={`inline-flex items-center rounded-md px-2 py-1 text-[10px] font-bold ring-1 ring-inset ${
-                      emp.cargo === 'SUPERVISOR' ? 'bg-purple-50 text-purple-700 ring-purple-700/10' : 'bg-blue-50 text-blue-700 ring-blue-700/10'
-                    }`}>
-                      {emp.cargo}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right space-x-2">
-                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(emp)} className="hover:bg-blue-50">
-                      <Pencil className="h-4 w-4 text-blue-600" />
-                    </Button>
-                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEmployee(emp.id)} className="hover:bg-red-50">
-                      <Trash2 className="h-4 w-4 text-red-600" />
-                    </Button>
+              {filteredEmployees.map((emp, index) => (
+                <TableRow key={emp.id} className="group hover:bg-slate-50 border-b last:border-0">
+                  <TableCell className="p-4 text-muted-foreground font-medium">{index + 1}</TableCell>
+                  <TableCell className="p-4 font-semibold text-[#111827]">{emp.nome}</TableCell>
+                  <TableCell className="p-4 text-muted-foreground font-medium">{emp.cargo}</TableCell>
+                  <TableCell className="p-4 text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button variant="ghost" size="icon" onClick={() => openEditDialog(emp)} className="h-8 w-8 hover:bg-slate-200">
+                        <Pencil className="h-4 w-4 text-slate-600" />
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => handleDeleteEmployee(emp.id)} className="h-8 w-8 hover:bg-red-50">
+                        <Trash2 className="h-4 w-4 text-red-400" />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
-              {filteredEmployees?.length === 0 && (
+              {filteredEmployees.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-center py-20 text-muted-foreground italic">
-                    Nenhum funcionário encontrado. Clique em "Carregar Lista" para importar a equipe.
+                  <TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic">
+                    Nenhum funcionário encontrado.
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar Funcionário</DialogTitle>
-          </DialogHeader>
+          <DialogHeader><DialogTitle>Editar Funcionário</DialogTitle></DialogHeader>
           <form onSubmit={handleUpdateEmployee} className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="edit-name">Nome Completo</Label>
-              <Input 
-                id="edit-name" 
-                value={name} 
-                onChange={(e) => setName(e.target.value)} 
-                required
-              />
+              <Label>Nome Completo</Label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-role">Função</Label>
+              <Label>Função</Label>
               <Select value={role} onValueChange={setRole}>
-                <SelectTrigger id="edit-role">
-                  <SelectValue placeholder="Selecione a função" />
-                </SelectTrigger>
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="VIGILANTE">VIGILANTE</SelectItem>
                   <SelectItem value="SUPERVISOR">SUPERVISOR</SelectItem>
-                  <SelectItem value="COORDENADOR">COORDENADOR</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            <DialogFooter>
-              <Button type="submit" className="bg-header-dark">Atualizar</Button>
-            </DialogFooter>
+            <DialogFooter><Button type="submit" className="bg-[#111827]">Atualizar</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
