@@ -1,6 +1,7 @@
+
 "use client"
 
-import { useState } from "react"
+import { useState, useMemo } from "react"
 import { 
   Table, 
   TableBody, 
@@ -25,48 +26,53 @@ import {
   SelectTrigger, 
   SelectValue 
 } from "@/components/ui/select"
-import { INITIAL_EMPLOYEES, ShiftType } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
+import { useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking } from "@/firebase"
+import { collection, doc } from "firebase/firestore"
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isWeekend } from "date-fns"
+import { ptBR } from "date-fns/locale"
 
 export default function MonthlySchedule() {
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 3, 1)) // Abril 2026
-  const [shifts, setShifts] = useState<Record<string, ShiftType | "">>(() => {
-    // Inicializar alguns dados fake baseados na imagem
-    return {
-      "1-2026-04-07": "ORDIN",
-    }
-  })
+  const [currentDate, setCurrentDate] = useState(new Date(2026, 3, 1)) // Abril 2026 default
+  const db = useFirestore()
 
-  const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate()
-  const daysArray = Array.from({ length: daysInMonth }, (_, i) => i + 1)
-  
-  const monthName = currentDate.toLocaleString('pt-BR', { month: 'long' })
+  // Firestore Refs
+  const funcionariosRef = useMemoFirebase(() => collection(db, "funcionarios"), [db])
+  const tiposTurnoRef = useMemoFirebase(() => collection(db, "tiposTurno"), [db])
+  const escalasRef = useMemoFirebase(() => collection(db, "escalasDiarias"), [db])
+
+  const { data: funcionarios } = useCollection(funcionariosRef)
+  const { data: tiposTurno } = useCollection(tiposTurnoRef)
+  const { data: escalas } = useCollection(escalasRef)
+
+  // Calcs
+  const daysInMonth = useMemo(() => {
+    const start = startOfMonth(currentDate)
+    const end = endOfMonth(currentDate)
+    return eachDayOfInterval({ start, end })
+  }, [currentDate])
+
+  const monthName = format(currentDate, 'MMMM', { locale: ptBR })
   const year = currentDate.getFullYear()
 
   const handleMonthChange = (direction: number) => {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + direction, 1))
   }
 
-  const getDayOfWeek = (day: number) => {
-    const d = new Date(currentDate.getFullYear(), currentDate.getMonth(), day)
-    return d.toLocaleString('pt-BR', { weekday: 'short' }).replace('.', '').substring(0, 3)
-  }
+  // Map scales to a searchable record: { "funcionarioId-date": tipoTurnoId }
+  const scheduleMap = useMemo(() => {
+    const map: Record<string, string> = {}
+    escalas?.forEach(e => {
+      map[`${e.funcionarioId}-${e.data}`] = e.tipoTurnoId
+    })
+    return map
+  }, [escalas])
 
-  const toggleShift = (empId: string, day: number, isExt: boolean = false) => {
-    const key = `${empId}${isExt ? '-ext' : ''}-${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${day}`
-    const current = shifts[key] || ""
+  const getShiftColor = (turnoId?: string) => {
+    const turno = tiposTurno?.find(t => t.id === turnoId || t.nome === turnoId)
+    if (!turno) return 'bg-transparent'
     
-    let next: ShiftType | "" = ""
-    if (current === "") next = "ORDIN"
-    else if (current === "ORDIN") next = "FOLGA"
-    else if (current === "FOLGA") next = "EXTRA"
-    else if (current === "EXTRA") next = ""
-    
-    setShifts(prev => ({ ...prev, [key]: next }))
-  }
-
-  const getShiftColor = (type?: ShiftType | "") => {
-    switch (type) {
+    switch (turno.nome) {
       case 'FOLGA': return 'bg-shift-folga'
       case 'ORDIN': return 'bg-shift-ordin'
       case 'EXTRA': return 'bg-shift-extra'
@@ -74,9 +80,40 @@ export default function MonthlySchedule() {
     }
   }
 
+  const toggleShift = (empId: string, date: Date) => {
+    const dateStr = format(date, 'yyyy-MM-dd')
+    const key = `${empId}-${dateStr}`
+    const currentTurnoId = scheduleMap[key] || ""
+    
+    // Cycle: None -> ORDIN -> FOLGA -> EXTRA -> None
+    let nextTurnoName = ""
+    if (currentTurnoId === "") nextTurnoName = "ORDIN"
+    else {
+      const currentTurno = tiposTurno?.find(t => t.id === currentTurnoId || t.nome === currentTurnoId)
+      if (currentTurno?.nome === "ORDIN") nextTurnoName = "FOLGA"
+      else if (currentTurno?.nome === "FOLGA") nextTurnoName = "EXTRA"
+      else nextTurnoName = ""
+    }
+
+    const nextTurno = tiposTurno?.find(t => t.nome === nextTurnoName)
+    const escalaRef = doc(db, "escalasDiarias", key)
+
+    if (nextTurnoName === "") {
+      // In a real app we'd delete the doc, but for MVP we can just set vago or empty
+      setDocumentNonBlocking(escalaRef, { tipoTurnoId: "" }, { merge: true })
+    } else {
+      setDocumentNonBlocking(escalaRef, {
+        id: key,
+        data: dateStr,
+        funcionarioId: empId,
+        tipoTurnoId: nextTurno?.id || nextTurnoName,
+        observacoes: "Atualizado via Planilha Mensal"
+      }, { merge: true })
+    }
+  }
+
   return (
     <div className="space-y-6">
-      {/* Header controls */}
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <span className="text-xs font-bold text-muted-foreground tracking-widest uppercase">Escala Mensal</span>
@@ -85,33 +122,12 @@ export default function MonthlySchedule() {
               <span className="capitalize">{monthName}</span> <span className="text-muted-foreground/40">{year}</span>
             </h1>
             
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center bg-muted/50 p-1 rounded-lg">
                 <Button variant="ghost" size="icon" onClick={() => handleMonthChange(-1)} className="h-8 w-8">
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <Select value={currentDate.getMonth().toString()}>
-                  <SelectTrigger className="w-[100px] border-none bg-transparent h-8 shadow-none font-semibold">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Array.from({ length: 12 }).map((_, i) => (
-                      <SelectItem key={i} value={i.toString()}>
-                        {new Date(0, i).toLocaleString('pt-BR', { month: 'long' })}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={currentDate.getFullYear().toString()}>
-                  <SelectTrigger className="w-[80px] border-none bg-transparent h-8 shadow-none font-semibold">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="2025">2025</SelectItem>
-                    <SelectItem value="2026">2026</SelectItem>
-                    <SelectItem value="2027">2027</SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="px-4 font-bold text-sm min-w-[100px] text-center capitalize">{monthName}</div>
                 <Button variant="ghost" size="icon" onClick={() => handleMonthChange(1)} className="h-8 w-8">
                   <ChevronRight className="h-4 w-4" />
                 </Button>
@@ -131,9 +147,8 @@ export default function MonthlySchedule() {
           </div>
         </div>
 
-        {/* Legend */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between text-sm">
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-6">
             <span className="font-bold text-muted-foreground">Legenda:</span>
             <div className="flex items-center gap-2">
               <div className="h-4 w-6 rounded bg-shift-ordin" />
@@ -149,12 +164,11 @@ export default function MonthlySchedule() {
             </div>
           </div>
           <div className="text-muted-foreground font-medium italic mt-2 sm:mt-0">
-            Clique numa célula para alternar: vazio &rarr; ORDIN &rarr; FOLGA &rarr; EXTRA
+            Clique numa célula para alternar turnos.
           </div>
         </div>
       </div>
 
-      {/* Main Table Area */}
       <div className="rounded-xl border shadow-xl overflow-hidden bg-white">
         <ScrollArea className="w-full">
           <Table>
@@ -163,76 +177,59 @@ export default function MonthlySchedule() {
                 <TableHead colSpan={2} className="text-white font-bold h-10 px-4 border-r border-white/10 uppercase text-[11px] tracking-wider">
                   Funcionário
                 </TableHead>
-                <TableHead colSpan={daysInMonth} className="text-white text-center font-bold h-10 uppercase text-[11px] tracking-wider">
-                  Dias do mês ({daysInMonth})
+                <TableHead colSpan={daysInMonth.length} className="text-white text-center font-bold h-10 uppercase text-[11px] tracking-wider">
+                  Dias do mês ({daysInMonth.length})
                 </TableHead>
               </TableRow>
               <TableRow className="bg-slate-50 border-b">
                 <TableHead className="w-[180px] font-bold text-[#1e293b] h-12">Nome</TableHead>
                 <TableHead className="w-[120px] font-bold text-[#1e293b] h-12 border-r">Cargo</TableHead>
-                {daysArray.map(day => (
-                  <TableHead key={day} className="text-center p-0 min-w-[36px] h-12">
+                {daysInMonth.map((date, idx) => (
+                  <TableHead key={idx} className="text-center p-0 min-w-[36px] h-12">
                     <div className="flex flex-col items-center justify-center">
-                      <span className="text-[10px] uppercase font-bold text-muted-foreground">{getDayOfWeek(day).substring(0, 1)}</span>
+                      <span className="text-[10px] uppercase font-bold text-muted-foreground">{format(date, 'eee', { locale: ptBR }).substring(0, 1)}</span>
                       <span className={cn(
-                        "text-[10px] font-black mt-0.5",
-                        [0, 6].includes(new Date(currentDate.getFullYear(), currentDate.getMonth(), day).getDay()) ? "text-orange-500" : "text-[#1e293b]"
+                        "text-[10px] font-black mt-0.5 uppercase",
+                        isWeekend(date) ? "text-orange-500" : "text-[#1e293b]"
                       )}>
-                        {getDayOfWeek(day).substring(0, 3)}
+                        {format(date, 'eee', { locale: ptBR })}
                       </span>
-                      <span className="text-sm font-bold mt-1 text-muted-foreground/60">{day}</span>
+                      <span className="text-sm font-bold mt-1 text-muted-foreground/60">{format(date, 'd')}</span>
                     </div>
                   </TableHead>
                 ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {INITIAL_EMPLOYEES.map(emp => (
-                <>
-                  {/* Regular Row */}
-                  <TableRow key={emp.id} className="h-12 hover:bg-slate-50/50">
-                    <TableCell className="font-bold text-[#1e293b] py-0">{emp.name}</TableCell>
-                    <TableCell className="text-[10px] font-bold text-muted-foreground/40 uppercase border-r py-0">VIGILANTE</TableCell>
-                    {daysArray.map(day => {
-                      const key = `${emp.id}-${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${day}`
-                      const shift = shifts[key]
-                      return (
-                        <TableCell 
-                          key={day} 
-                          className={cn(
-                            "p-0 border-r border-b text-center cursor-pointer transition-colors hover:bg-slate-100",
-                            getShiftColor(shift)
-                          )}
-                          onClick={() => toggleShift(emp.id, day, false)}
-                        >
-                          <div className="h-12 w-full" />
-                        </TableCell>
-                      )
-                    })}
-                  </TableRow>
-                  {/* Extension (EXT) Row */}
-                  <TableRow key={`${emp.id}-ext`} className="h-12 bg-slate-50/20 hover:bg-slate-50/50">
-                    <TableCell className="italic text-muted-foreground text-xs py-0 pl-6">{emp.name} (EXT)</TableCell>
-                    <TableCell className="text-[10px] font-bold text-muted-foreground/40 uppercase border-r py-0">VIGILANTE</TableCell>
-                    {daysArray.map(day => {
-                      const key = `${emp.id}-ext-${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${day}`
-                      const shift = shifts[key]
-                      return (
-                        <TableCell 
-                          key={day} 
-                          className={cn(
-                            "p-0 border-r border-b text-center cursor-pointer transition-colors hover:bg-slate-100",
-                            getShiftColor(shift)
-                          )}
-                          onClick={() => toggleShift(emp.id, day, true)}
-                        >
-                          <div className="h-12 w-full" />
-                        </TableCell>
-                      )
-                    })}
-                  </TableRow>
-                </>
+              {funcionarios?.map(emp => (
+                <TableRow key={emp.id} className="h-12 hover:bg-slate-50/50">
+                  <TableCell className="font-bold text-[#1e293b] py-0">{emp.nome}</TableCell>
+                  <TableCell className="text-[10px] font-bold text-muted-foreground/40 uppercase border-r py-0">{emp.cargo || "VIGILANTE"}</TableCell>
+                  {daysInMonth.map((date, idx) => {
+                    const dateStr = format(date, 'yyyy-MM-dd')
+                    const turnoId = scheduleMap[`${emp.id}-${dateStr}`]
+                    return (
+                      <TableCell 
+                        key={idx} 
+                        className={cn(
+                          "p-0 border-r border-b text-center cursor-pointer transition-colors hover:bg-slate-100",
+                          getShiftColor(turnoId)
+                        )}
+                        onClick={() => toggleShift(emp.id, date)}
+                      >
+                        <div className="h-12 w-full" />
+                      </TableCell>
+                    )
+                  })}
+                </TableRow>
               ))}
+              {!funcionarios?.length && (
+                <TableRow>
+                  <TableCell colSpan={daysInMonth.length + 2} className="h-32 text-center text-muted-foreground">
+                    Nenhum funcionário cadastrado no sistema.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
           <ScrollBar orientation="horizontal" />

@@ -1,3 +1,4 @@
+
 "use client"
 
 import Link from "next/link"
@@ -9,7 +10,8 @@ import {
   FileBarChart, 
   FolderOpen,
   LogOut,
-  Grid
+  Grid,
+  ClipboardList
 } from "lucide-react"
 
 import {
@@ -24,7 +26,9 @@ import {
 } from "@/components/ui/sidebar"
 
 const menuItems = [
-  { icon: Calendar, label: "Escala", href: "/monthly" },
+  { icon: LayoutDashboard, label: "Painel Geral", href: "/" },
+  { icon: ClipboardList, label: "Lançamento Diário", href: "/daily" },
+  { icon: Calendar, label: "Escala Mensal", href: "/monthly" },
   { icon: Users, label: "Funcionários", href: "/employees" },
   { icon: FileBarChart, label: "Relatórios", href: "/reports" },
   { icon: FolderOpen, label: "Arquivos", href: "/archives" },
