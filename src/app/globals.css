@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -30,6 +31,16 @@
     --shift-ordin: 24.6 95% 53.1%;  /* Laranja */
     --shift-extra: 0 84.2% 60.2%;   /* Vermelho */
     --header-dark: 222.2 47.4% 11.2%; /* Azul Marinho Escuro */
+
+    /* Sidebar - Forçando branco sólido */
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 240 5.9% 90%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
   }
 }
 

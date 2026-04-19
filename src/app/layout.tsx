@@ -7,7 +7,7 @@ import { SidebarNav } from "@/components/sidebar-nav";
 import { Toaster } from "@/components/ui/toaster";
 import { FirebaseClientProvider } from "@/firebase/client-provider";
 import { useUser, useAuth, initiateAnonymousSignIn, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { doc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -18,8 +18,12 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   const db = useFirestore();
   const pathname = usePathname();
   const router = useRouter();
+  const [mounted, setMounted] = useState(false);
 
-  // Verifica se o UID do usuário logado está na coleção de supervisores
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const supervisorRef = useMemoFirebase(() => {
     if (!db || !user) return null;
     return doc(db, 'roles_supervisor', user.uid);
@@ -31,24 +35,24 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   const isLoginPage = pathname === '/login';
 
   useEffect(() => {
-    // Se não estiver logado em nada, entra anonimamente (padrão do app)
-    if (!isUserLoading && !user && !isLoginPage) {
+    if (!isUserLoading && !user && !isLoginPage && mounted) {
       initiateAnonymousSignIn(auth);
     }
-  }, [user, isUserLoading, auth, isLoginPage]);
+  }, [user, isUserLoading, auth, isLoginPage, mounted]);
 
   useEffect(() => {
-    // Se estiver em rota protegida, logado anonimamente, mas SEM a role de supervisor -> vai para login
-    if (!isUserLoading && !loadingRole && user && isProtectedPath && !supervisorRole) {
+    if (!isUserLoading && !loadingRole && user && isProtectedPath && !supervisorRole && mounted) {
       router.push('/login');
     }
-  }, [user, isUserLoading, loadingRole, supervisorRole, isProtectedPath, router]);
+  }, [user, isUserLoading, loadingRole, supervisorRole, isProtectedPath, router, mounted]);
 
-  // Mostra o loader apenas se estiver tentando acessar uma rota protegida e ainda estiver carregando
-  // Isso evita que o app "trave" na tela de loading ao abrir a home em navegadores externos
+  if (!mounted) {
+    return null;
+  }
+
   if (isProtectedPath && (isUserLoading || loadingRole)) {
     return (
-      <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background">
+      <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-white">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
         <p className="text-sm font-medium text-muted-foreground">Validando acesso...</p>
       </div>
@@ -70,15 +74,17 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
       </head>
-      <body className="font-body antialiased bg-background">
+      <body className="font-body antialiased bg-white">
         <FirebaseClientProvider>
           <AuthBarrier>
             <SidebarProvider>
               <SidebarNav />
               <SidebarInset>
-                <header className="flex h-14 items-center gap-4 border-b bg-background px-4 print:hidden">
+                <header className="flex h-14 items-center gap-4 border-b bg-white px-4 print:hidden">
                   <SidebarTrigger />
-                  <div className="flex-1 font-semibold text-lg text-header-dark">Gestão Operacional</div>
+                  <div className="flex-1 font-semibold text-lg text-header-dark uppercase tracking-tighter">
+                    Gestão Operacional
+                  </div>
                 </header>
                 <main className="p-4 md:p-6 lg:p-8 flex-1 bg-white">
                   {children}
