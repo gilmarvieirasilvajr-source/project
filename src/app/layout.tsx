@@ -1,4 +1,3 @@
-
 'use client';
 
 import './globals.css';
@@ -20,9 +19,7 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  useEffect(() => { setMounted(true); }, []);
 
   const supervisorRef = useMemoFirebase(() => {
     if (!db || !user) return null;
@@ -34,30 +31,25 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   const isProtectedPath = pathname === '/daily';
   const isLoginPage = pathname === '/login';
 
-  // Garante login anônimo para acesso às tabelas
   useEffect(() => {
     if (mounted && !isUserLoading && !user && !isLoginPage) {
       initiateAnonymousSignIn(auth);
     }
   }, [user, isUserLoading, auth, isLoginPage, mounted]);
 
-  // Redireciona para login se tentar acessar rota protegida sem ser supervisor
   useEffect(() => {
     if (mounted && !isUserLoading && !loadingRole && user && isProtectedPath && !supervisorRole) {
       router.push('/login');
     }
   }, [user, isUserLoading, loadingRole, supervisorRole, isProtectedPath, router, mounted]);
 
-  // Estrutura estável para evitar erro de hidratação
-  if (!mounted) {
-    return <div className="min-h-screen bg-white" />;
-  }
+  if (!mounted) return <div className="min-h-screen bg-background" />;
 
   if (isProtectedPath && (isUserLoading || loadingRole)) {
     return (
-      <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-white">
+      <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Validando acesso...</p>
+        <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Sincronizando...</p>
       </div>
     );
   }
@@ -65,31 +57,27 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
       </head>
-      <body className="font-body antialiased bg-white text-slate-900">
+      <body className="font-body antialiased bg-background text-slate-900">
         <FirebaseClientProvider>
           <AuthBarrier>
             <SidebarProvider>
               <SidebarNav />
               <SidebarInset>
-                <header className="flex h-14 items-center gap-4 border-b bg-white px-4 print:hidden sticky top-0 z-50">
+                <header className="flex h-14 items-center gap-4 border-b bg-background px-4 print:hidden sticky top-0 z-50">
                   <SidebarTrigger />
                   <div className="flex-1 font-black text-lg text-header-dark uppercase tracking-tighter">
                     Gestão Operacional
                   </div>
                 </header>
-                <main className="p-4 md:p-6 lg:p-8 flex-1 bg-white">
+                <main className="p-4 md:p-6 lg:p-8 flex-1">
                   {children}
                 </main>
               </SidebarInset>
