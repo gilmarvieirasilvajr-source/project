@@ -31,3 +31,15 @@ export const INITIAL_EMPLOYEES_DATA = [
   { nome: "Fialho", cargo: "VIGILANTE", escalas: [] },
   { nome: "danilo pontes", cargo: "VIGILANTE", escalas: [] }
 ];
+
+export const INITIAL_POSTOS_DATA = [
+  { id: "gramame", nome: "GRAMAME" },
+  { id: "binario", nome: "Binário" },
+  { id: "aeroclube", nome: "AEROCLUBE" },
+  { id: "monitoramento", nome: "MONITORAMENTO E RONDAS" },
+  { id: "jacuma", nome: "TRECHO JACUMÃ" },
+  { id: "18andar", nome: "18 Andar" },
+  { id: "ypês", nome: "RESERVA DOS YPÊS" },
+  { id: "lesto", nome: "CANTEIRO LESTO" },
+  { id: "cupissura", nome: "BARRAGEM CUPISSURA" },
+];

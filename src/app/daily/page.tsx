@@ -1,81 +1,78 @@
+
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { collection, doc, setDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Save, Calendar as CalendarIcon, Trash2, ClipboardList } from "lucide-react";
+import { Loader2, Pin, Sun, Moon, Printer, Trash2, Database, UserCheck } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
-
-const SHIFT_TYPES = [
-  { id: 'ORDIN', label: 'Ordinário', color: 'bg-orange-500' },
-  { id: 'FOLGA', label: 'Folga', color: 'bg-green-500' },
-  { id: 'EXTRA', label: 'Extra', color: 'bg-red-500' },
-];
+import { INITIAL_POSTOS_DATA } from '@/lib/mock-data';
 
 export default function DailyLaunchPage() {
   const { user } = useUser();
   const db = useFirestore();
   const [selectedDate, setSelectedDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [supervisorName, setSupervisorName] = useState('');
+
+  // Carregar Postos
+  const postosQuery = useMemoFirebase(() => collection(db, 'postos'), [db]);
+  const { data: postos, isLoading: loadingPostos } = useCollection(postosQuery);
 
   // Carregar Funcionários
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
-  const { data: employees, isLoading: loadingEmployees } = useCollection(funcionariosQuery);
+  const { data: employees } = useCollection(funcionariosQuery);
 
-  // Carregar Escalas do dia selecionado
+  // Carregar Escalas do dia
   const escalasDiaQuery = useMemoFirebase(() => {
     if (!db || !selectedDate) return null;
     return query(collection(db, 'escalasDiarias'), where('data', '==', selectedDate));
   }, [db, selectedDate]);
   const { data: dayEntries, isLoading: loadingEntries } = useCollection(escalasDiaQuery);
 
-  const handleShiftChange = (employeeId: string, shiftType: string) => {
+  const handleAssignmentChange = (postoId: string, periodo: 'DIA' | 'NOITE', employeeId: string) => {
     if (!db) return;
-    const docId = `${employeeId}_${selectedDate}`;
+    const docId = `${postoId}_${selectedDate}_${periodo}`;
     const docRef = doc(db, 'escalasDiarias', docId);
 
-    if (shiftType === 'NONE') {
+    if (employeeId === 'NONE') {
       deleteDoc(docRef);
       return;
     }
 
     setDoc(docRef, {
       id: docId,
-      funcionarioId: employeeId,
+      postoId: postoId,
       data: selectedDate,
-      tipoTurnoId: shiftType,
-      postoId: 'PADRAO'
+      funcionarioId: employeeId,
+      tipoTurnoId: periodo === 'DIA' ? 'ORDIN' : 'EXTRA', // Mapeamento simplificado para exemplo
+      periodo: periodo,
+      updatedAt: new Date().toISOString()
     });
     
     toast({
-      title: "Lançamento Atualizado",
-      description: `Turno de ${shiftType} registrado para ${selectedDate}`,
+      title: "Escala Atualizada",
+      description: `Funcionário alocado no posto para o período ${periodo}`,
     });
   };
 
-  const clearDay = async () => {
-    if (!db || !dayEntries) return;
-    if (!confirm("Tem certeza que deseja apagar todos os lançamentos deste dia?")) return;
-
-    for (const entry of dayEntries) {
-      await deleteDoc(doc(db, 'escalasDiarias', entry.id));
-    }
-    
-    toast({
-      variant: "destructive",
-      title: "Dia Limpo",
-      description: "Todos os lançamentos do dia foram removidos.",
+  const bootstrapPostos = async () => {
+    if (!db) return;
+    const batch = writeBatch(db);
+    INITIAL_POSTOS_DATA.forEach(p => {
+      batch.set(doc(db, 'postos', p.id), p);
     });
+    await batch.commit();
+    toast({ title: "Postos Carregados", description: "Base de postos da imagem foi criada." });
   };
 
-  if (loadingEmployees || loadingEntries) {
+  if (loadingPostos || loadingEntries) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -83,89 +80,147 @@ export default function DailyLaunchPage() {
     );
   }
 
+  const sortedPostos = postos?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
+  const sortedEmployees = employees?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
+
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-xl border shadow-sm">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <ClipboardList className="h-6 w-6 text-header-dark" />
-            Lançamento Diário
-          </h1>
-          <p className="text-sm text-muted-foreground">Selecione a data para alimentar a escala mensal</p>
+    <div className="space-y-6 max-w-2xl mx-auto pb-12">
+      <div className="flex flex-col gap-4 bg-white p-6 rounded-xl border shadow-sm print:hidden">
+        <div className="flex justify-between items-center">
+          <h1 className="text-xl font-bold uppercase tracking-tighter">Configuração do Quadro</h1>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => window.print()}>
+              <Printer className="h-4 w-4 mr-2" /> Imprimir
+            </Button>
+            <Button variant="ghost" size="sm" onClick={bootstrapPostos}>
+              <Database className="h-4 w-4 mr-2" /> Carregar Postos
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Input 
-            type="date" 
-            value={selectedDate} 
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="w-44 font-bold border-2 border-header-dark/20"
-          />
-          <Button variant="destructive" size="sm" onClick={clearDay}>
-            <Trash2 className="h-4 w-4 mr-2" />
-            Limpar Dia
-          </Button>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label>Data da Escala</Label>
+            <Input 
+              type="date" 
+              value={selectedDate} 
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="font-bold border-2"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Supervisor Responsável</Label>
+            <Input 
+              placeholder="Digite o nome..." 
+              value={supervisorName}
+              onChange={(e) => setSupervisorName(e.target.value)}
+              className="border-2"
+            />
+          </div>
         </div>
       </div>
 
-      <Card className="border-2">
-        <CardHeader className="bg-header-dark text-white rounded-t-lg py-4">
-          <CardTitle className="text-sm font-medium uppercase tracking-wider flex justify-between items-center">
-            <span>Quadro de Escala - {format(new Date(selectedDate + 'T00:00:00'), "dd 'de' MMMM", { locale: ptBR })}</span>
-            <span className="text-[10px] opacity-70">Supervisor Online</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader className="bg-muted/50">
-              <TableRow>
-                <TableHead className="w-1/2">Funcionário</TableHead>
-                <TableHead>Tipo de Turno</TableHead>
-                <TableHead className="text-center">Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {employees?.sort((a,b) => a.nome.localeCompare(b.nome)).map((emp) => {
-                const entry = dayEntries?.find(e => e.funcionarioId === emp.id);
-                const currentShift = entry?.tipoTurnoId || 'NONE';
+      {/* QUADRO DE ESCALA - ESTILO IMAGEM */}
+      <div className="bg-white border-2 border-slate-200 rounded-sm shadow-sm overflow-hidden font-sans">
+        <div className="bg-slate-50 border-b-2 p-4 text-center">
+          <h2 className="text-sm font-black uppercase">
+            *ESCALA DIÁRIA {format(new Date(selectedDate + 'T00:00:00'), "dd/MM/yyyy", { locale: ptBR })} ({format(new Date(selectedDate + 'T00:00:00'), "EEEE", { locale: ptBR }).toUpperCase()})*
+          </h2>
+          <p className="text-xs font-bold mt-2 text-left px-2 border-t pt-2">
+            Supervisor - <span className="underline">{supervisorName || "_________"}</span>
+          </p>
+        </div>
 
-                return (
-                  <TableRow key={emp.id} className="hover:bg-muted/30">
-                    <TableCell className="font-medium">
-                      <div className="flex flex-col">
-                        <span>{emp.nome}</span>
-                        <span className="text-[10px] text-muted-foreground uppercase">{emp.cargo}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Select value={currentShift} onValueChange={(val) => handleShiftChange(emp.id, val)}>
-                        <SelectTrigger className="w-40 h-8 text-xs">
-                          <SelectValue placeholder="Selecione o turno" />
+        <div className="divide-y-2">
+          {sortedPostos.map((posto) => {
+            const dayEntry = dayEntries?.find(e => e.postoId === posto.id && e.periodo === 'DIA');
+            const nightEntry = dayEntries?.find(e => e.postoId === posto.id && e.periodo === 'NOITE');
+
+            return (
+              <div key={posto.id} className="p-4 space-y-3">
+                <div className="flex items-center gap-2 text-sm font-black">
+                  <Pin className="h-4 w-4 text-slate-400 rotate-45" />
+                  <span>*{posto.nome.toUpperCase()}*</span>
+                </div>
+                
+                <div className="grid grid-cols-1 gap-2 pl-6">
+                  {/* TURNO DIA */}
+                  <div className="flex items-center gap-3">
+                    <Sun className="h-4 w-4 text-orange-500" />
+                    <div className="flex-1 max-w-[250px] print:hidden">
+                      <Select 
+                        value={dayEntry?.funcionarioId || 'NONE'} 
+                        onValueChange={(val) => handleAssignmentChange(posto.id, 'DIA', val)}
+                      >
+                        <SelectTrigger className="h-7 text-[10px] uppercase font-bold border-none bg-slate-50">
+                          <SelectValue placeholder="Selecione..." />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="NONE">Vago / Folga</SelectItem>
-                          <SelectItem value="ORDIN">Ordinário (Laranja)</SelectItem>
-                          <SelectItem value="FOLGA">Folga (Verde)</SelectItem>
-                          <SelectItem value="EXTRA">Extra (Vermelho)</SelectItem>
+                          <SelectItem value="NONE">Vago / ?</SelectItem>
+                          {sortedEmployees.map(emp => (
+                            <SelectItem key={emp.id} value={emp.id}>{emp.nome}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      {currentShift !== 'NONE' ? (
-                        <div className={`inline-block w-3 h-3 rounded-full ${
-                          currentShift === 'ORDIN' ? 'bg-orange-500' : 
-                          currentShift === 'FOLGA' ? 'bg-green-500' : 'bg-red-500'
-                        }`} />
-                      ) : (
-                        <div className="inline-block w-3 h-3 rounded-full bg-gray-200" />
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                    </div>
+                    <span className="hidden print:inline text-[11px] font-bold">
+                      {sortedEmployees.find(e => e.id === dayEntry?.funcionarioId)?.nome || "Vago / ?"}
+                    </span>
+                  </div>
+
+                  {/* TURNO NOITE */}
+                  <div className="flex items-center gap-3">
+                    <Moon className="h-4 w-4 text-indigo-500" />
+                    <div className="flex-1 max-w-[250px] print:hidden">
+                      <Select 
+                        value={nightEntry?.funcionarioId || 'NONE'} 
+                        onValueChange={(val) => handleAssignmentChange(posto.id, 'NOITE', val)}
+                      >
+                        <SelectTrigger className="h-7 text-[10px] uppercase font-bold border-none bg-slate-50">
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="NONE">Vago / ?</SelectItem>
+                          {sortedEmployees.map(emp => (
+                            <SelectItem key={emp.id} value={emp.id}>{emp.nome}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <span className="hidden print:inline text-[11px] font-bold">
+                      {sortedEmployees.find(e => e.id === nightEntry?.funcionarioId)?.nome || "Vago / ?"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {sortedPostos.length === 0 && (
+          <div className="p-8 text-center text-muted-foreground italic text-sm">
+            Nenhum posto cadastrado. Clique em "Carregar Postos" para iniciar.
+          </div>
+        )}
+      </div>
+
+      <style jsx global>{`
+        @media print {
+          .sidebar-trigger, header, .print-hidden {
+            display: none !important;
+          }
+          main {
+            padding: 0 !important;
+          }
+          .bg-white {
+            border: none !important;
+            box-shadow: none !important;
+          }
+          body {
+            background: white !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }
+
