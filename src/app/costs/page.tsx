@@ -16,14 +16,15 @@ import {
 import { 
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle
 } from "@/components/ui/alert-dialog";
-import { Loader2, Wallet, Printer, Plus, Pencil, Trash2 } from "lucide-react";
-import { format } from "date-fns";
+import { Loader2, Wallet, Printer, Plus, Pencil, Trash2, CalendarRange } from "lucide-react";
+import { format, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
 
 export default function CostsCenterPage() {
   const db = useFirestore();
-  const [selectedMonth, setSelectedMonth] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [isExpenseDialogOpen, setIsExpenseDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<any>(null);
   const [form, setForm] = useState({ desc: '', val: '', date: '' });
@@ -32,7 +33,10 @@ export default function CostsCenterPage() {
 
   useEffect(() => {
     const now = new Date();
-    setSelectedMonth(format(now, 'yyyy-MM'));
+    const start = startOfMonth(now);
+    const end = endOfMonth(now);
+    setStartDate(format(start, 'yyyy-MM-dd'));
+    setEndDate(format(end, 'yyyy-MM-dd'));
     setForm(f => ({ ...f, date: format(now, 'yyyy-MM-dd') }));
   }, []);
 
@@ -40,11 +44,14 @@ export default function CostsCenterPage() {
   const { data: despesas, isLoading: loading } = useCollection(despesasQuery);
 
   const filtered = useMemo(() => {
-    if (!despesas || !selectedMonth) return [];
+    if (!despesas || !startDate || !endDate) return [];
     return despesas
-      .filter(d => d.data?.startsWith(selectedMonth))
+      .filter(d => {
+        const itemDate = d.data;
+        return itemDate >= startDate && itemDate <= endDate;
+      })
       .sort((a, b) => b.data.localeCompare(a.data));
-  }, [despesas, selectedMonth]);
+  }, [despesas, startDate, endDate]);
 
   const total = filtered.reduce((acc, curr) => acc + (Number(curr.valor) || 0), 0);
 
@@ -79,32 +86,45 @@ export default function CostsCenterPage() {
     setExpenseToDelete(null);
   };
 
-  if (loading) return <div className="flex h-[60vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+  if (loading) return <div className="flex h-[60vh] items-center justify-center bg-white"><Loader2 className="h-8 w-8 animate-spin text-header-dark" /></div>;
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto pb-12">
-      <div className="flex justify-between items-center bg-white p-6 rounded-xl border shadow-sm print:hidden">
+    <div className="space-y-8 max-w-6xl mx-auto pb-12 bg-white">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-white p-6 rounded-xl border-2 shadow-sm print:hidden gap-6">
         <div className="space-y-4">
-          <h1 className="text-2xl font-black flex items-center gap-2 uppercase tracking-tighter">
-            <Wallet className="h-6 w-6 text-primary" /> Centro de Custos
+          <h1 className="text-2xl font-black flex items-center gap-2 uppercase tracking-tighter text-header-dark">
+            <Wallet className="h-6 w-6" /> Centro de Custos
           </h1>
-          <div className="space-y-1">
-            <Label className="text-[10px] font-black uppercase text-slate-500">Mês de Referência</Label>
-            <Input 
-              type="month" 
-              value={selectedMonth} 
-              onChange={(e) => setSelectedMonth(e.target.value)} 
-              className="w-44 font-bold border-2" 
-            />
+          <div className="flex flex-wrap gap-4">
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase text-slate-500">De</Label>
+              <Input 
+                type="date" 
+                value={startDate} 
+                onChange={(e) => setStartDate(e.target.value)} 
+                className="w-40 font-bold border-2" 
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase text-slate-500">Até</Label>
+              <Input 
+                type="date" 
+                value={endDate} 
+                onChange={(e) => setEndDate(e.target.value)} 
+                className="w-40 font-bold border-2" 
+              />
+            </div>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 w-full md:w-auto">
           <Dialog open={isExpenseDialogOpen} onOpenChange={(open) => {
             setIsExpenseDialogOpen(open);
             if (!open) { setEditingExpense(null); setForm(f => ({ ...f, desc: '', val: '' })); }
           }}>
             <DialogTrigger asChild>
-              <Button className="bg-header-dark font-bold"><Plus className="h-4 w-4 mr-2" /> LANÇAR DESPESA</Button>
+              <Button className="bg-header-dark font-bold flex-1 md:flex-none">
+                <Plus className="h-4 w-4 mr-2" /> LANÇAR DESPESA
+              </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader><DialogTitle>{editingExpense ? "Editar Despesa" : "Novo Lançamento"}</DialogTitle></DialogHeader>
@@ -136,19 +156,22 @@ export default function CostsCenterPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <Card className="border-2 shadow-sm border-blue-100">
+        <Card className="border-2 shadow-sm border-blue-100 bg-white">
           <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase text-slate-500">Total Despesas</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-black text-blue-600">{total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div></CardContent>
         </Card>
-        <Card className="border-2 shadow-sm border-slate-100">
+        <Card className="border-2 shadow-sm border-slate-100 bg-white">
           <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase text-slate-500">Lançamentos</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-black">{filtered.length}</div></CardContent>
         </Card>
-        <Card className="border-2 shadow-sm border-orange-100">
-          <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase text-slate-500">Exercício</CardTitle></CardHeader>
+        <Card className="border-2 shadow-sm border-orange-100 bg-white">
+          <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase text-slate-500">Período Selecionado</CardTitle></CardHeader>
           <CardContent>
-            <div className="text-2xl font-black text-orange-600 uppercase">
-              {selectedMonth ? format(new Date(selectedMonth + '-02'), 'MMMM yyyy', { locale: ptBR }) : '---'}
+            <div className="text-xs font-black text-orange-600 uppercase flex items-center gap-2">
+              <CalendarRange className="h-4 w-4" />
+              {startDate && endDate ? (
+                `${format(new Date(startDate + 'T12:00:00'), 'dd/MM/yy')} à ${format(new Date(endDate + 'T12:00:00'), 'dd/MM/yy')}`
+              ) : '---'}
             </div>
           </CardContent>
         </Card>
@@ -166,7 +189,7 @@ export default function CostsCenterPage() {
           </TableHeader>
           <TableBody>
             {filtered.map(item => (
-              <TableRow key={item.id} className="group hover:bg-slate-50">
+              <TableRow key={item.id} className="group hover:bg-slate-50 border-b">
                 <TableCell className="py-3 font-bold text-[10px]">
                   {item.data ? format(new Date(item.data + 'T12:00:00'), 'dd/MM/yyyy') : '--'}
                 </TableCell>
@@ -208,9 +231,9 @@ export default function CostsCenterPage() {
               </TableRow>
             )}
           </TableBody>
-          <TableFooter className="bg-slate-900 text-white font-black">
+          <TableFooter className="bg-header-dark text-white font-black">
             <TableRow>
-              <TableCell colSpan={2} className="uppercase text-[9px]">Total Geral</TableCell>
+              <TableCell colSpan={2} className="uppercase text-[9px]">Total do Período</TableCell>
               <TableCell className="text-right text-green-400">
                 {total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
               </TableCell>
