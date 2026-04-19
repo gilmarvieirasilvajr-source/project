@@ -26,7 +26,7 @@
     --ring: 222.2 47.4% 11.2%;
     --radius: 0.5rem;
     
-    /* Cores das escalas da imagem */
+    /* Cores das escalas */
     --shift-folga: 142.1 70.6% 45.3%; /* Verde */
     --shift-ordin: 24.6 95% 53.1%;  /* Laranja */
     --shift-extra: 0 84.2% 60.2%;   /* Vermelho */
@@ -49,7 +49,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-white text-foreground;
   }
 }
 

@@ -35,31 +35,29 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   const isLoginPage = pathname === '/login';
 
   useEffect(() => {
-    if (!isUserLoading && !user && !isLoginPage && mounted) {
+    if (mounted && !isUserLoading && !user && !isLoginPage) {
       initiateAnonymousSignIn(auth);
     }
   }, [user, isUserLoading, auth, isLoginPage, mounted]);
 
   useEffect(() => {
-    if (!isUserLoading && !loadingRole && user && isProtectedPath && !supervisorRole && mounted) {
+    if (mounted && !isUserLoading && !loadingRole && user && isProtectedPath && !supervisorRole) {
       router.push('/login');
     }
   }, [user, isUserLoading, loadingRole, supervisorRole, isProtectedPath, router, mounted]);
 
-  // Previne erro de hidratação retornando estrutura nula no servidor
-  if (!mounted) {
-    return <div className="min-h-screen bg-background" />;
-  }
-
-  if (isProtectedPath && (isUserLoading || loadingRole)) {
+  // Se estiver carregando uma rota protegida após a montagem, exibe o loader
+  if (mounted && isProtectedPath && (isUserLoading || loadingRole)) {
     return (
-      <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background">
+      <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-white">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm font-medium text-muted-foreground">Validando acesso...</p>
+        <p className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Validando acesso...</p>
       </div>
     );
   }
 
+  // Sempre retorna os filhos para manter a consistência estrutural durante a hidratação.
+  // Componentes internos (como SidebarNav) gerenciam seus próprios estados de carregamento.
   return <>{children}</>;
 }
 
@@ -75,19 +73,19 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
       </head>
-      <body className="font-body antialiased bg-background">
+      <body className="font-body antialiased bg-white">
         <FirebaseClientProvider>
           <AuthBarrier>
             <SidebarProvider>
               <SidebarNav />
               <SidebarInset>
-                <header className="flex h-14 items-center gap-4 border-b bg-background px-4 print:hidden">
+                <header className="flex h-14 items-center gap-4 border-b bg-white px-4 print:hidden">
                   <SidebarTrigger />
                   <div className="flex-1 font-semibold text-lg text-header-dark uppercase tracking-tighter">
                     Gestão Operacional
                   </div>
                 </header>
-                <main className="p-4 md:p-6 lg:p-8 flex-1 bg-background">
+                <main className="p-4 md:p-6 lg:p-8 flex-1 bg-white">
                   {children}
                 </main>
               </SidebarInset>
