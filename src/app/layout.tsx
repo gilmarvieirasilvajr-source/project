@@ -44,7 +44,9 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
     }
   }, [user, isUserLoading, loadingRole, supervisorRole, isProtectedPath, router]);
 
-  if (isUserLoading || (isProtectedPath && loadingRole)) {
+  // Mostra o loader apenas se estiver tentando acessar uma rota protegida e ainda estiver carregando
+  // Isso evita que o app "trave" na tela de loading ao abrir a home em navegadores externos
+  if (isProtectedPath && (isUserLoading || loadingRole)) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
