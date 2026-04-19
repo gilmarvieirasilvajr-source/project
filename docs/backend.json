@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "Funcionario": {
@@ -98,7 +99,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "EscalaDiaria",
       "type": "object",
-      "description": "Represents a single daily schedule entry made by a supervisor, assigning an employee to a specific shift type and, optionally, a post for a given date. These entries collectively form the monthly schedule.",
+      "description": "Represents a single daily schedule entry made by a supervisor, assigning an employee to a specific shift type and, optionally, a post for a given date.",
       "properties": {
         "id": {
           "type": "string",
@@ -111,19 +112,19 @@
         },
         "funcionarioId": {
           "type": "string",
-          "description": "Reference to the Funcionario assigned to this daily schedule. (Relationship: Funcionario 1:N EscalaDiaria)"
+          "description": "Reference to the Funcionario assigned."
         },
         "tipoTurnoId": {
           "type": "string",
-          "description": "Reference to the TipoTurno assigned for this daily schedule. (Relationship: TipoTurno 1:N EscalaDiaria)"
+          "description": "Reference to the TipoTurno assigned."
         },
         "postoId": {
           "type": "string",
-          "description": "Optional reference to the Posto where the employee is assigned for this daily schedule. This may be null for 'FOLGA' shifts. (Relationship: Posto 1:N EscalaDiaria)"
+          "description": "Optional reference to the Posto."
         },
         "observacoes": {
           "type": "string",
-          "description": "Any additional notes or comments related to this specific daily schedule entry."
+          "description": "Any additional notes."
         }
       },
       "required": [
@@ -131,6 +132,37 @@
         "data",
         "funcionarioId",
         "tipoTurnoId"
+      ]
+    },
+    "Despesa": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Despesa",
+      "type": "object",
+      "description": "Represents a daily operational expense recorded in the cost center.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the expense."
+        },
+        "descricao": {
+          "type": "string",
+          "description": "Description of the expense."
+        },
+        "valor": {
+          "type": "number",
+          "description": "The monetary value of the expense."
+        },
+        "data": {
+          "type": "string",
+          "description": "The date of the expense.",
+          "format": "date"
+        }
+      },
+      "required": [
+        "id",
+        "descricao",
+        "valor",
+        "data"
       ]
     }
   },
@@ -149,13 +181,7 @@
           "schema": {
             "$ref": "#/backend/entities/admin"
           },
-          "description": "Stores UIDs of users who have administrator privileges. Used for role-based access control (DBAC).",
-          "params": [
-            {
-              "name": "adminId",
-              "description": "The User ID (UID) of the administrator."
-            }
-          ]
+          "description": "Stores UIDs of users who have administrator privileges."
         }
       },
       {
@@ -165,13 +191,7 @@
           "schema": {
             "$ref": "#/backend/entities/supervisor"
           },
-          "description": "Stores UIDs of users who have supervisor privileges. Used for role-based access control (DBAC). Supervisors are responsible for managing employees, posts, shift types, and daily schedules.",
-          "params": [
-            {
-              "name": "supervisorId",
-              "description": "The User ID (UID) of the supervisor."
-            }
-          ]
+          "description": "Stores UIDs of users who have supervisor privileges."
         }
       },
       {
@@ -181,13 +201,7 @@
           "schema": {
             "$ref": "#/backend/entities/Funcionario"
           },
-          "description": "Stores details for each employee. Managed by supervisors/admins. Access for reading and writing is granted to users with the 'supervisor' or 'admin' role.",
-          "params": [
-            {
-              "name": "funcionarioId",
-              "description": "The unique identifier of the employee."
-            }
-          ]
+          "description": "Stores details for each employee."
         }
       },
       {
@@ -197,13 +211,7 @@
           "schema": {
             "$ref": "#/backend/entities/Posto"
           },
-          "description": "Stores definitions of fixed work posts. Managed by supervisors/admins. Access for reading and writing is granted to users with the 'supervisor' or 'admin' role.",
-          "params": [
-            {
-              "name": "postoId",
-              "description": "The unique identifier of the work post."
-            }
-          ]
+          "description": "Stores definitions of fixed work posts."
         }
       },
       {
@@ -213,13 +221,7 @@
           "schema": {
             "$ref": "#/backend/entities/TipoTurno"
           },
-          "description": "Stores definitions of shift types (e.g., 'ORDIN', 'EXTRA', 'FOLGA') including associated UI colors. Managed by supervisors/admins. Access for reading and writing is granted to users with the 'supervisor' or 'admin' role.",
-          "params": [
-            {
-              "name": "tipoTurnoId",
-              "description": "The unique identifier of the shift type."
-            }
-          ]
+          "description": "Stores definitions of shift types."
         }
       },
       {
@@ -229,16 +231,19 @@
           "schema": {
             "$ref": "#/backend/entities/EscalaDiaria"
           },
-          "description": "Stores individual daily schedule entries. These are created and managed by supervisors. Includes denormalized 'funcionarioId' for authorization independence, allowing employees to read their own schedule entries securely. Supervisors/admins can perform CRUD operations; employees can only read entries where 'funcionarioId' matches their UID.",
-          "params": [
-            {
-              "name": "escalaDiariaId",
-              "description": "The unique identifier for the daily schedule entry."
-            }
-          ]
+          "description": "Stores individual daily schedule entries."
+        }
+      },
+      {
+        "path": "/despesas/{despesaId}",
+        "definition": {
+          "entityName": "Despesa",
+          "schema": {
+            "$ref": "#/backend/entities/Despesa"
+          },
+          "description": "Stores daily operational expenses managed in the cost center."
         }
       }
-    ],
-    "reasoning": "The recommended Firestore structure is designed to be secure, scalable, and debuggable, strictly adhering to the core design principles and strategy mandates. It prioritizes Authorization Independence, Structural Segregation, consistent Access Modeling, and Data Clarity.\n\n**Authorization Independence (CRITICAL):**\n\n1.  **Role-Based Access Control (DBAC):** Administrator and Supervisor roles are stored in dedicated collections (`/roles_admin/{adminId}`, `/roles_supervisor/{supervisorId}`). This allows security rules to check for role existence using `exists(/databases/$(database)/documents/roles_supervisor/$(request.auth.uid))` without requiring expensive or transaction-breaking `get()` calls to other user-related documents. This means supervisors/admins can perform CRUD operations on entities like `Funcionario`, `Posto`, and `TipoTurno` based solely on their authenticated UID and role.\n2.  **Denormalized Ownership for `EscalaDiaria`:** For `EscalaDiaria` documents, the `funcionarioId` is explicitly included within each daily schedule entry. This denormalizes the association between the schedule entry and the employee. This is crucial for two reasons:\n    *   **Employee Self-Service (Read-Only):** An employee can securely read their own daily schedule entries by querying `escalasDiarias` where `funcionarioId == request.auth.uid`. The security rule can directly compare `resource.data.funcionarioId` with `request.auth.uid` without needing to perform a `get()` on a parent `Funcionario` document or any other entity.\n    *   **Supervisor Operations:** Supervisors (authorized by their role collection) can create, update, and delete any `EscalaDiaria` entry. Their authorization is independent of the specific `Funcionario` being scheduled, simplifying rules.\n\n**QAPs (Rules are not Filters):**\n\n1.  **Homogeneous Security Posture:** Collections like `/funcionarios`, `/postos`, and `/tiposTurno` have a homogeneous security posture: full CRUD access for supervisors/admins. This allows unrestricted `list` operations for authorized users on these collections, as there's no need to filter data within the rules.\n2.  **Secured `list` for `EscalaDiaria`:**\n    *   **Supervisors/Admins:** Can perform `list` operations on `/escalasDiarias` to retrieve monthly schedules or reports without restrictions, as their role grants full access to this management data.\n    *   **Employees:** Can perform `list` operations on `/escalasDiarias` *only* if the query explicitly includes a filter for `funcionarioId == request.auth.uid`. Firestore security rules will enforce this query constraint, ensuring that an employee can only retrieve their own schedule data, thus preventing accidental data exposure while still enabling list operations.\n\n**Structural Segregation & Access Modeling:**\n\n*   **Flat Collections for Management Data:** `Funcionario`, `Posto`, and `TipoTurno` are stored in flat, top-level collections. This makes them easily discoverable and simplifies security rules for supervisor/admin management. Their security is determined by the supervisor/admin role.\n*   **Flat Collection for `EscalaDiaria`:** A flat `/escalasDiarias` collection allows flexible querying (e.g., by date range, by employee, or both) for monthly schedule display and report generation, without being constrained by a deep hierarchical path. The denormalized `funcionarioId` handles employee-specific access.\n*   **DBAC (Database-Backed Access Control):** Dedicated collections (`/roles_admin`, `/roles_supervisor`) are used to manage user roles, ensuring that authorization logic is data-driven and easily auditable within Firestore itself."
+    ]
   }
 }
