@@ -1,11 +1,12 @@
-
 "use client"
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { 
-  LayoutDashboard, 
-  LogOut,
+  CalendarDays,
+  Users,
+  FileText,
+  Archive,
   Grid
 } from "lucide-react"
 
@@ -21,26 +22,29 @@ import {
 } from "@/components/ui/sidebar"
 
 const menuItems = [
-  { icon: LayoutDashboard, label: "Início", href: "/" },
+  { icon: CalendarDays, label: "Escala Mensal", href: "/monthly" },
+  { icon: Users, label: "Funcionários", href: "/employees" },
+  { icon: FileText, label: "Relatórios", href: "/reports" },
+  { icon: Archive, label: "Arquivos", href: "/archive" },
 ]
 
 export function SidebarNav() {
   const pathname = usePathname()
 
   return (
-    <Sidebar>
+    <Sidebar className="bg-header-dark text-white border-none">
       <SidebarHeader className="p-4">
         <div className="flex items-center gap-3 px-2 py-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white text-header-dark shadow-lg">
             <Grid className="h-6 w-6" />
           </div>
           <div className="flex flex-col">
-            <span className="text-lg font-bold leading-none tracking-tight">Studio</span>
-            <span className="text-xs text-muted-foreground font-medium">Novo Projeto</span>
+            <span className="text-sm font-bold leading-none tracking-tight">Escalas</span>
+            <span className="text-[10px] text-white/70 font-medium">Gestão Mensal</span>
           </div>
         </div>
       </SidebarHeader>
-      <SidebarSeparator />
+      <SidebarSeparator className="bg-white/10" />
       <SidebarContent className="mt-4">
         <SidebarMenu className="px-3 space-y-1">
           {menuItems.map((item) => (
@@ -48,26 +52,19 @@ export function SidebarNav() {
               <SidebarMenuButton 
                 asChild 
                 isActive={pathname === item.href}
-                className="py-6 px-4 rounded-xl"
+                className="py-6 px-4 rounded-xl hover:bg-white/10 data-[active=true]:bg-white data-[active=true]:text-header-dark transition-all duration-200"
               >
                 <Link href={item.href} className="flex items-center gap-3">
                   <item.icon className="h-5 w-5" />
-                  <span className="font-semibold">{item.label}</span>
+                  <span className="font-semibold text-sm">{item.label}</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
         </SidebarMenu>
       </SidebarContent>
-      <SidebarFooter className="p-4">
-        <SidebarMenu className="px-2">
-          <SidebarMenuItem>
-            <SidebarMenuButton className="text-muted-foreground hover:text-destructive transition-colors">
-              <LogOut className="h-5 w-5" />
-              <span className="font-semibold">Sair</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+      <SidebarFooter className="p-6 text-center text-[10px] text-white/40">
+        © 2026 Sistema de Gestão
       </SidebarFooter>
     </Sidebar>
   )
