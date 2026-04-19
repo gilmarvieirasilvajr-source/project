@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState } from "react"
@@ -20,7 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { generateDailyScheduleSuggestion } from "@/ai/flows/generate-daily-schedule-suggestion"
 import { useToast } from "@/hooks/use-toast"
-import { useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking } from "@/firebase"
+import { useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, useUser } from "@/firebase"
 import { collection, doc } from "firebase/firestore"
 
 export default function DailySchedule() {
@@ -28,13 +27,25 @@ export default function DailySchedule() {
   const [loadingAI, setLoadingAI] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const { toast } = useToast()
+  const { user } = useUser()
   const db = useFirestore()
   const [assignments, setAssignments] = useState<Record<string, string>>({})
 
-  // Fetch real data from Firestore
-  const funcionariosRef = useMemoFirebase(() => collection(db, "funcionarios"), [db])
-  const postosRef = useMemoFirebase(() => collection(db, "postos"), [db])
-  const tiposTurnoRef = useMemoFirebase(() => collection(db, "tiposTurno"), [db])
+  // Fetch real data from Firestore - Garantindo que só busca se houver usuário
+  const funcionariosRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(db, "funcionarios");
+  }, [db, user])
+
+  const postosRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(db, "postos");
+  }, [db, user])
+
+  const tiposTurnoRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(db, "tiposTurno");
+  }, [db, user])
 
   const { data: funcionarios, isLoading: loadingFuncs } = useCollection(funcionariosRef)
   const { data: postos, isLoading: loadingPostos } = useCollection(postosRef)
@@ -50,8 +61,8 @@ export default function DailySchedule() {
         availableEmployees: funcionarios.map(f => ({ id: f.id, name: f.nome })),
         fixedPosts: postos.map(p => ({
           name: p.nome,
-          shiftStartTime: "08:00", // Default
-          shiftEndTime: "18:00",   // Default
+          shiftStartTime: "08:00",
+          shiftEndTime: "18:00",
         })),
         schedulingRules: "Distribuir funcionários conforme disponibilidade e evitar sobrecarga."
       })
@@ -81,17 +92,15 @@ export default function DailySchedule() {
   }
 
   const handleSaveSchedule = () => {
+    if (!user) return;
     setIsSaving(true)
     const dateStr = format(date, 'yyyy-MM-dd')
     
-    // Save each assignment to scales collection
     Object.entries(assignments).forEach(([postId, funcId]) => {
       if (!funcId || funcId === "none") return
 
       const escalaId = `${dateStr}-${funcId}`
       const escalaRef = doc(db, "escalasDiarias", escalaId)
-      
-      // Defaulting to 'ORDIN' shift for standard daily launch
       const tipoTurnoId = tiposTurno?.find(t => t.nome === "ORDIN")?.id || "ORDIN"
 
       setDocumentNonBlocking(escalaRef, {
@@ -112,7 +121,7 @@ export default function DailySchedule() {
   }
 
   if (loadingFuncs || loadingPostos) {
-    return <div className="flex h-[50vh] items-center justify-center">Carregando dados do portal...</div>
+    return <div className="flex h-[50vh] items-center justify-center">Sincronizando portal do supervisor...</div>
   }
 
   return (
@@ -197,12 +206,11 @@ export default function DailySchedule() {
           </Card>
         ))}
         
-        <Card className="border-dashed border-2 flex items-center justify-center cursor-pointer hover:bg-muted/50 transition-colors h-[200px]">
-          <CardContent className="pt-6 flex flex-col items-center gap-2">
-            <Plus className="h-8 w-8 text-muted-foreground" />
-            <span className="text-muted-foreground font-medium">Novo Posto Fixo</span>
-          </CardContent>
-        </Card>
+        {(!postos || postos.length === 0) && (
+          <div className="col-span-full py-12 text-center text-muted-foreground">
+            Use o botão de "Configurar Dados de Teste" no Painel Geral para começar.
+          </div>
+        )}
       </div>
 
       <div className="flex justify-end gap-3 pt-6 border-t">

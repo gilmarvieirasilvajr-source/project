@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useMemo } from "react"
@@ -19,33 +18,37 @@ import {
   Plus, 
   ChevronDown 
 } from "lucide-react"
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
-} from "@/components/ui/select"
 import { cn } from "@/lib/utils"
-import { useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking } from "@/firebase"
+import { useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, useUser } from "@/firebase"
 import { collection, doc } from "firebase/firestore"
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isWeekend } from "date-fns"
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isWeekend } from "date-fns"
 import { ptBR } from "date-fns/locale"
 
 export default function MonthlySchedule() {
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 3, 1)) // Abril 2026 default
+  const [currentDate, setCurrentDate] = useState(new Date(2026, 3, 1))
+  const { user } = useUser()
   const db = useFirestore()
 
-  // Firestore Refs
-  const funcionariosRef = useMemoFirebase(() => collection(db, "funcionarios"), [db])
-  const tiposTurnoRef = useMemoFirebase(() => collection(db, "tiposTurno"), [db])
-  const escalasRef = useMemoFirebase(() => collection(db, "escalasDiarias"), [db])
+  // Firestore Refs - Garantindo que só buscam se o usuário existir
+  const funcionariosRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(db, "funcionarios");
+  }, [db, user])
+
+  const tiposTurnoRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(db, "tiposTurno");
+  }, [db, user])
+
+  const escalasRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(db, "escalasDiarias");
+  }, [db, user])
 
   const { data: funcionarios } = useCollection(funcionariosRef)
   const { data: tiposTurno } = useCollection(tiposTurnoRef)
   const { data: escalas } = useCollection(escalasRef)
 
-  // Calcs
   const daysInMonth = useMemo(() => {
     const start = startOfMonth(currentDate)
     const end = endOfMonth(currentDate)
@@ -59,7 +62,6 @@ export default function MonthlySchedule() {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + direction, 1))
   }
 
-  // Map scales to a searchable record: { "funcionarioId-date": tipoTurnoId }
   const scheduleMap = useMemo(() => {
     const map: Record<string, string> = {}
     escalas?.forEach(e => {
@@ -81,11 +83,11 @@ export default function MonthlySchedule() {
   }
 
   const toggleShift = (empId: string, date: Date) => {
+    if (!user) return;
     const dateStr = format(date, 'yyyy-MM-dd')
     const key = `${empId}-${dateStr}`
     const currentTurnoId = scheduleMap[key] || ""
     
-    // Cycle: None -> ORDIN -> FOLGA -> EXTRA -> None
     let nextTurnoName = ""
     if (currentTurnoId === "") nextTurnoName = "ORDIN"
     else {
@@ -99,7 +101,6 @@ export default function MonthlySchedule() {
     const escalaRef = doc(db, "escalasDiarias", key)
 
     if (nextTurnoName === "") {
-      // In a real app we'd delete the doc, but for MVP we can just set vago or empty
       setDocumentNonBlocking(escalaRef, { tipoTurnoId: "" }, { merge: true })
     } else {
       setDocumentNonBlocking(escalaRef, {
@@ -226,7 +227,7 @@ export default function MonthlySchedule() {
               {!funcionarios?.length && (
                 <TableRow>
                   <TableCell colSpan={daysInMonth.length + 2} className="h-32 text-center text-muted-foreground">
-                    Nenhum funcionário cadastrado no sistema.
+                    Aguardando configuração de dados iniciais...
                   </TableCell>
                 </TableRow>
               )}

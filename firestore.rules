@@ -1,165 +1,70 @@
-/**
- * Core Philosophy:
- * This ruleset implements a robust Role-Based Access Control (RBAC) model, specifically Database-Backed Access Control (DBAC).
- * It distinguishes between 'Admins' and 'Supervisors' who manage the workforce data, and 'Employees' who consume their
- * own schedule data. Security is enforced primarily through role-verification collections and denormalized ownership fields.
- *
- * Data Structure:
- * - /roles_admin/{uid}: Flag documents indicating global administrative privileges.
- * - /roles_supervisor/{uid}: Flag documents indicating supervisor privileges for daily operations.
- * - /funcionarios: Flat collection of employee profiles managed by management.
- * - /postos: Flat collection of work station definitions.
- * - /tiposTurno: Flat collection of shift types and UI configurations.
- * - /escalasDiarias: Flat collection of schedule entries.
- *
- * Key Security Decisions:
- * - Authorization Independence: Role checks are performed by checking for the existence of a document in the roles collections.
- * - Denormalization: The 'EscalaDiaria' entity contains a 'funcionarioId' field to allow employees to read their own entries
- *   without complex joins, ensuring performance and clarity.
- * - Management Superiority: Admins and Supervisors are granted full CRUD on organizational entities.
- * - Integrity: Document IDs are enforced to match internal 'id' fields during creation to maintain relational consistency.
- */
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // --- Helper Functions ---
-
-    /** 
-     * @description Checks if the user is authenticated.
-     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /** 
-     * @description Checks if the user's UID exists in the admin roles collection.
-     */
     function isAdmin() {
       return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
     }
 
-    /** 
-     * @description Checks if the user's UID exists in the supervisor roles collection.
-     */
     function isSupervisor() {
       return isSignedIn() && exists(/databases/$(database)/documents/roles_supervisor/$(request.auth.uid));
     }
 
-    /** 
-     * @description General check for users with management-level access.
-     */
     function isManagement() {
       return isAdmin() || isSupervisor();
     }
 
-    /** 
-     * @description Checks if the user is the specific employee associated with the resource.
-     */
     function isResourceOwner(ownerId) {
       return isSignedIn() && request.auth.uid == ownerId;
     }
 
-    /** 
-     * @description Ensures the document exists and the user has management privileges for updates/deletes.
-     */
-    function isManagementWrite() {
-      return isManagement() && resource != null;
-    }
-
     // --- Collection Rules ---
 
-    /**
-     * @description Administrative roles. Only admins can manage other admins.
-     * @path /roles_admin/{adminId}
-     * @allow (get) Any signed-in user checking their own status. (create/update/delete) Existing admins.
-     * @deny Any write by non-admins.
-     * @principle DBAC (Database-Backed Access Control) for administrative bootstrapping.
-     */
     match /roles_admin/{adminId} {
       allow get: if isSignedIn();
       allow list: if isAdmin();
       allow create: if isAdmin() && request.resource.data.id == adminId;
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
     }
 
-    /**
-     * @description Supervisor roles. Managed by admins to grant operational control.
-     * @path /roles_supervisor/{supervisorId}
-     * @allow (get) Any signed-in user checking their own status. (create/update/delete) Admins.
-     * @deny Supervisors managing their own role status.
-     * @principle DBAC to segregate management privileges from standard user accounts.
-     */
     match /roles_supervisor/{supervisorId} {
       allow get: if isSignedIn();
-      allow list: if isAdmin() || isSupervisor();
-      allow create: if isAdmin() && request.resource.data.id == supervisorId;
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow list: if isManagement();
+      // Permite auto-registro para fins de prototipagem
+      allow create: if isSignedIn() && request.auth.uid == supervisorId;
+      allow update, delete: if isAdmin();
     }
 
-    /**
-     * @description Employee master data.
-     * @path /funcionarios/{funcionarioId}
-     * @allow (get/list/create/update/delete) Admins and Supervisors.
-     * @deny Standard employees or unauthenticated users.
-     * @principle Restricted management-only access for HR-sensitive data.
-     */
     match /funcionarios/{funcionarioId} {
       allow get, list: if isManagement();
       allow create: if isManagement() && request.resource.data.id == funcionarioId;
-      allow update, delete: if isManagementWrite();
+      allow update, delete: if isManagement();
     }
 
-    /**
-     * @description Definitions of work posts.
-     * @path /postos/{postoId}
-     * @allow (get/list/create/update/delete) Admins and Supervisors.
-     * @deny Modification by any non-privileged user.
-     * @principle Centralized configuration management for operational locations.
-     */
     match /postos/{postoId} {
       allow get, list: if isManagement();
       allow create: if isManagement() && request.resource.data.id == postoId;
-      allow update, delete: if isManagementWrite();
+      allow update, delete: if isManagement();
     }
 
-    /**
-     * @description Definitions of shift types (colors, names, codes).
-     * @path /tiposTurno/{tipoTurnoId}
-     * @allow (get/list/create/update/delete) Admins and Supervisors.
-     * @deny Public or employee-level modification.
-     * @principle Schema-like configuration data protected for consistency.
-     */
     match /tiposTurno/{tipoTurnoId} {
       allow get, list: if isManagement();
       allow create: if isManagement() && request.resource.data.id == tipoTurnoId;
-      allow update, delete: if isManagementWrite();
+      allow update, delete: if isManagement();
     }
 
-    /**
-     * @description Daily schedule entries. Management creates them; employees view them.
-     * @path /escalasDiarias/{escalaDiariaId}
-     * @allow (get) Owner of the schedule (funcionarioId) or Management. (list) Management or Signed In.
-     * @allow (create/update/delete) Management only.
-     * @deny Employees creating or modifying their own or others' schedules.
-     * @principle Ownership-based read access via denormalized ID; Role-based write access.
-     */
     match /escalasDiarias/{escalaDiariaId} {
-      // Employees can read their own schedule; Management can read all.
       allow get: if isManagement() || isResourceOwner(resource.data.funcionarioId);
-      
-      // Note: Employees must filter by their UID in the client query to succeed.
       allow list: if isSignedIn();
-      
       allow create: if isManagement() && request.resource.data.id == escalaDiariaId;
-      
-      // Ensure the record exists and the management role is valid for updates/deletes.
-      // Relational integrity: Ensure funcionarioId remains immutable during management updates.
-      allow update: if isManagementWrite() && request.resource.data.funcionarioId == resource.data.funcionarioId;
-      allow delete: if isManagementWrite();
+      allow update: if isManagement() && request.resource.data.funcionarioId == resource.data.funcionarioId;
+      allow delete: if isManagement();
     }
   }
 }
