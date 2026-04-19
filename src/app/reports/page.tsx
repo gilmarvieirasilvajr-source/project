@@ -10,7 +10,8 @@ import {
   TableCell, 
   TableHead, 
   TableHeader, 
-  TableRow 
+  TableRow,
+  TableFooter
 } from "@/components/ui/table";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { 
@@ -61,13 +62,16 @@ export default function ReportsPage() {
       extra,
       total: ordin + extra,
       valorTotalOrdinario,
-      valorTotalExtra
+      valorTotalExtra,
+      valorTotalGeralEmp: valorTotalOrdinario + valorTotalExtra
     };
   });
 
   const totalGeralOrdinCount = stats.reduce((acc, curr) => acc + curr.ordin, 0);
   const totalGeralExtraCount = stats.reduce((acc, curr) => acc + curr.extra, 0);
-  const valorTotalGeral = stats.reduce((acc, curr) => acc + curr.valorTotalOrdinario + curr.valorTotalExtra, 0);
+  const totalGeralOrdinValor = stats.reduce((acc, curr) => acc + curr.valorTotalOrdinario, 0);
+  const totalGeralExtraValor = stats.reduce((acc, curr) => acc + curr.valorTotalExtra, 0);
+  const valorTotalGeral = totalGeralOrdinValor + totalGeralExtraValor;
 
   const handleConfirmPrint = () => {
     setIsPrintDialogOpen(false);
@@ -180,7 +184,7 @@ export default function ReportsPage() {
               <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900">Extras</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] bg-blue-50 text-blue-900 print:bg-slate-100">Total Ordi</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] bg-red-50 text-red-900 print:bg-red-50">Total Ext</TableHead>
-              <TableHead className="text-center font-bold uppercase text-[11px] bg-slate-100 text-slate-900 print:bg-slate-200">Total Geral</TableHead>
+              <TableHead className="text-center font-bold uppercase text-[11px] bg-slate-100 text-slate-900 print:bg-slate-200">Total (R$)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -196,10 +200,28 @@ export default function ReportsPage() {
                 <TableCell className="text-center font-black bg-red-50/30 text-red-700">
                   {item.valorTotalExtra.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                 </TableCell>
-                <TableCell className="text-center font-black bg-slate-50 text-slate-900">{item.total}</TableCell>
+                <TableCell className="text-center font-black bg-slate-50 text-slate-900">
+                  {item.valorTotalGeralEmp.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
+          <TableFooter className="bg-slate-200 font-black border-t-2">
+            <TableRow>
+              <TableCell colSpan={2} className="uppercase text-xs tracking-tighter">TOTAIS GERAIS DA UNIDADE</TableCell>
+              <TableCell className="text-center text-orange-700 text-lg">{totalGeralOrdinCount}</TableCell>
+              <TableCell className="text-center text-red-700 text-lg">{totalGeralExtraCount}</TableCell>
+              <TableCell className="text-center text-blue-800">
+                {totalGeralOrdinValor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+              </TableCell>
+              <TableCell className="text-center text-red-800">
+                {totalGeralExtraValor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+              </TableCell>
+              <TableCell className="text-center bg-header-dark text-white">
+                {valorTotalGeral.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+              </TableCell>
+            </TableRow>
+          </TableFooter>
         </Table>
       </Card>
 
