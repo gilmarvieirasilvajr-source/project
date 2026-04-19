@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { FirebaseClientProvider } from "@/firebase/client-provider";
 import { useUser, useAuth, initiateAnonymousSignIn, useFirestore } from "@/firebase";
 import { useEffect } from "react";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 
 function AuthBarrier({ children }: { children: React.ReactNode }) {
@@ -25,11 +25,12 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (user && db) {
       const supervisorRef = doc(db, 'roles_supervisor', user.uid);
-      getDoc(supervisorRef).then(snap => {
-        if (!snap.exists()) {
-          setDoc(supervisorRef, { id: user.uid, role: 'supervisor' });
-        }
-      });
+      // Usar setDoc com merge diretamente para garantir a role de forma rápida
+      setDoc(supervisorRef, { 
+        id: user.uid, 
+        role: 'supervisor',
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
     }
   }, [user, db]);
 

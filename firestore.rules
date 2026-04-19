@@ -36,9 +36,9 @@ service cloud.firestore {
     match /roles_supervisor/{supervisorId} {
       allow get: if isSignedIn();
       allow list: if isManagement();
-      // Permite auto-registro para fins de prototipagem
-      allow create: if isSignedIn() && request.auth.uid == supervisorId;
-      allow update, delete: if isAdmin();
+      // Permite auto-registro e atualização para fins de prototipagem
+      allow create, update: if isSignedIn() && request.auth.uid == supervisorId;
+      allow delete: if isAdmin();
     }
 
     match /funcionarios/{funcionarioId} {
@@ -63,7 +63,8 @@ service cloud.firestore {
       allow get: if isManagement() || isResourceOwner(resource.data.funcionarioId);
       allow list: if isSignedIn();
       allow create: if isManagement() && request.resource.data.id == escalaDiariaId;
-      allow update: if isManagement() && request.resource.data.funcionarioId == resource.data.funcionarioId;
+      // Permite que a gestão atualize qualquer campo da escala, inclusive trocar o funcionário
+      allow update: if isManagement();
       allow delete: if isManagement();
     }
   }
