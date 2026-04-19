@@ -2,13 +2,14 @@
 
 import React, { useMemo, useState } from 'react';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, deleteDoc, query, where } from 'firebase/firestore';
-import { INITIAL_EMPLOYEES } from '@/lib/mock-data';
+import { collection, doc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { INITIAL_EMPLOYEES_DATA } from '@/lib/mock-data';
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Loader2, Settings2, Download, Printer } from "lucide-react";
+import { Loader2, Settings2, Download, Printer, Database } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "@/hooks/use-toast";
 
 const DAYS = Array.from({ length: 30 }, (_, i) => i + 1);
 const WEEKDAYS = ["Qua", "Qui", "Sex", "Sáb", "Dom", "Seg", "Ter"];
@@ -29,7 +30,6 @@ export default function MonthlySchedule() {
     const docId = `${employeeId}_${dateStr}`;
     const docRef = doc(db, 'escalasDiarias', docId);
 
-    // Ciclo: Vazio -> ORDIN -> FOLGA -> EXTRA -> Vazio
     let nextType = 'ORDIN';
     if (currentType === 'ORDIN') nextType = 'FOLGA';
     else if (currentType === 'FOLGA') nextType = 'EXTRA';
@@ -54,14 +54,42 @@ export default function MonthlySchedule() {
 
   const bootstrapData = async () => {
     if (!db) return;
-    for (const name of INITIAL_EMPLOYEES) {
-      const id = name.toLowerCase().replace(/\s/g, '_');
-      await setDoc(doc(db, 'funcionarios', id), {
-        id,
-        nome: name,
-        cargo: 'VIGILANTE',
-        dataAdmissao: '2024-01-01'
-      });
+    const batch = writeBatch(db);
+
+    try {
+      toast({ title: "Iniciando carga...", description: "Populando funcionários e escalas da imagem." });
+      
+      for (const data of INITIAL_EMPLOYEES_DATA) {
+        const empId = data.nome.toLowerCase().replace(/\s/g, '_');
+        const empRef = doc(db, 'funcionarios', empId);
+        
+        batch.set(empRef, {
+          id: empId,
+          nome: data.nome,
+          cargo: data.cargo,
+          dataAdmissao: '2024-01-01'
+        });
+
+        for (const esc of data.escalas) {
+          const dateStr = `2026-04-${esc.dia.toString().padStart(2, '0')}`;
+          const escId = `${empId}_${dateStr}`;
+          const escRef = doc(db, 'escalasDiarias', escId);
+          
+          batch.set(escRef, {
+            id: escId,
+            funcionarioId: empId,
+            data: dateStr,
+            tipoTurnoId: esc.tipo,
+            postoId: 'PADRAO'
+          });
+        }
+      }
+
+      await batch.commit();
+      toast({ title: "Sucesso!", description: "Dados da imagem carregados com sucesso." });
+    } catch (e) {
+      console.error(e);
+      toast({ variant: "destructive", title: "Erro na carga", description: "Não foi possível carregar os dados." });
     }
   };
 
@@ -98,15 +126,14 @@ export default function MonthlySchedule() {
             <Printer className="h-4 w-4 mr-2" />
             Imprimir
           </Button>
-          <Button variant="outline" size="sm" onClick={bootstrapData}>
-            <Settings2 className="h-4 w-4 mr-2" />
-            Resetar Funcionários
+          <Button variant="default" size="sm" onClick={bootstrapData} className="bg-header-dark">
+            <Database className="h-4 w-4 mr-2" />
+            Alimentar Base (Dados Imagem)
           </Button>
         </div>
       </div>
 
       <div className="flex flex-col xl:flex-row gap-6">
-        {/* Grid Principal */}
         <div className="flex-1 overflow-x-auto border rounded-lg shadow-sm bg-white print:border-none">
           <table className="w-full text-[9px] border-collapse">
             <thead className="bg-header-dark text-white sticky top-0 z-10">
@@ -117,7 +144,7 @@ export default function MonthlySchedule() {
                     {WEEKDAYS[(day - 1 + 0) % 7]}
                   </th>
                 ))}
-                <th className="border p-1 min-w-[40px]" rowSpan={2}>TOTAL</th>
+                <th className="border p-1 min-w-[40px]" rowSpan={2}>TOT</th>
               </tr>
               <tr>
                 {DAYS.map(day => (
@@ -132,7 +159,6 @@ export default function MonthlySchedule() {
 
                 return (
                   <React.Fragment key={emp.id}>
-                    {/* Linha Principal */}
                     <tr className="hover:bg-muted/30">
                       <td className="border p-1 font-bold bg-muted/10 leading-tight">
                         {emp.nome} <br />
@@ -151,15 +177,14 @@ export default function MonthlySchedule() {
                             )}
                             onClick={() => handleCellClick(emp.id, day, entry?.tipoTurnoId)}
                           >
-                            {isMain ? entry.tipoTurnoId : ''}
+                            {isMain ? (entry.tipoTurnoId === 'ORDIN' ? 'ORDIN' : 'FOLGA') : ''}
                           </td>
                         );
                       })}
                       <td className="border p-1 text-center font-bold bg-muted/20" rowSpan={2}>{totalPlantões}</td>
                     </tr>
-                    {/* Linha Extra */}
                     <tr className="bg-muted/5 hover:bg-muted/30">
-                      <td className="border p-1 text-[7px] italic text-muted-foreground px-2">Turnos Extras (EXT)</td>
+                      <td className="border p-1 text-[7px] italic text-muted-foreground px-2">{emp.nome} (EXT)</td>
                       {DAYS.map(day => {
                         const entry = getEntry(emp.id, day);
                         const isExtra = entry?.tipoTurnoId === 'EXTRA';
@@ -172,7 +197,7 @@ export default function MonthlySchedule() {
                             )}
                             onClick={() => handleCellClick(emp.id, day, entry?.tipoTurnoId)}
                           >
-                            {isExtra ? 'EXT' : ''}
+                            {isExtra ? 'EXTRA' : ''}
                           </td>
                         );
                       })}
@@ -184,7 +209,6 @@ export default function MonthlySchedule() {
           </table>
         </div>
 
-        {/* Relatório Lateral */}
         <div className="w-full xl:w-72 space-y-4 print:hidden">
           <Card className="p-4 border-2">
             <h3 className="text-center font-bold text-xs bg-yellow-100 py-2 border-b mb-3 rounded-t uppercase tracking-widest">
