@@ -27,15 +27,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, Trophy, Calendar } from "lucide-react";
+import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, Trophy } from "lucide-react";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 
 export default function ReportsPage() {
   const db = useFirestore();
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
-  const [valorOrdinario, setValorOrdinario] = useState(100);
-  const [valorExtra, setValorExtra] = useState(100);
+  // Valores mantidos internamente mas ocultos da interface
+  const [valorOrdinario] = useState(120);
+  const [valorExtra] = useState(150);
   const [selectedMonth, setSelectedMonth] = useState('');
 
   useEffect(() => {
@@ -56,7 +56,7 @@ export default function ReportsPage() {
     );
   }
 
-  const filteredEntries = entries?.filter(e => e.data.startsWith(selectedMonth)) || [];
+  const filteredEntries = entries?.filter(e => e.data && e.data.startsWith(selectedMonth)) || [];
 
   const stats = (employees || []).sort((a, b) => a.nome.localeCompare(b.nome)).map(emp => {
     const empEntries = filteredEntries.filter(e => e.funcionarioId === emp.id);
@@ -114,24 +114,6 @@ export default function ReportsPage() {
                 value={selectedMonth} 
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 className="w-44 h-10 font-bold border-2"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[10px] font-black uppercase text-slate-500">Valor Ordi (R$)</Label>
-              <Input 
-                type="number" 
-                value={valorOrdinario} 
-                onChange={(e) => setValorOrdinario(Number(e.target.value))}
-                className="w-28 h-10 font-bold text-primary border-2"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[10px] font-black uppercase text-slate-500">Valor Ext (R$)</Label>
-              <Input 
-                type="number" 
-                value={valorExtra} 
-                onChange={(e) => setValorExtra(Number(e.target.value))}
-                className="w-28 h-10 font-bold text-primary border-2"
               />
             </div>
           </div>
@@ -244,25 +226,12 @@ export default function ReportsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmPrint} className="bg-header-dark hover:bg-slate-800">
+            <AlertDialogAction onClick={handleConfirmPrint} className="bg-header-dark text-white hover:bg-slate-800">
               Confirmar
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <style jsx global>{`
-        @media print {
-          header, aside, .print-hidden, [data-sidebar="trigger"], [data-sidebar="sidebar"], .sidebar-trigger, nav {
-            display: none !important;
-          }
-          main { padding: 0 !important; margin: 0 !important; }
-          .bg-background, body { background: white !important; }
-          .border-2 { border-width: 1px !important; }
-          .shadow-sm { box-shadow: none !important; }
-          .bg-slate-900 { background-color: #111827 !important; color: white !important; -webkit-print-color-adjust: exact; }
-        }
-      `}</style>
     </div>
   );
 }

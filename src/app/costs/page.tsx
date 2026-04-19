@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { collection, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { 
   Table, 
   TableBody, 
@@ -35,9 +35,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Wallet, Banknote, Landmark, PieChart, Printer, Calendar, Plus, Pencil, Trash2, Receipt } from "lucide-react";
+import { Loader2, Wallet, Banknote, Landmark, Printer, Plus, Pencil, Trash2, Receipt } from "lucide-react";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -45,8 +44,9 @@ import { FirestorePermissionError } from '@/firebase/errors';
 export default function CostsCenterPage() {
   const db = useFirestore();
   const [selectedMonth, setSelectedMonth] = useState('');
-  const [valorOrdinario, setValorOrdinario] = useState(120);
-  const [valorExtra, setValorExtra] = useState(150);
+  // Valores mantidos internamente mas ocultos da interface
+  const [valorOrdinario] = useState(120);
+  const [valorExtra] = useState(150);
 
   // Estados para lançamento de despesa
   const [isExpenseDialogOpen, setIsExpenseDialogOpen] = useState(false);
@@ -75,7 +75,7 @@ export default function CostsCenterPage() {
   const costsByPost = useMemo(() => {
     if (!entries || !postos || !selectedMonth) return [];
     
-    const filteredEntries = entries.filter(e => e.data.startsWith(selectedMonth));
+    const filteredEntries = entries.filter(e => e.data && e.data.startsWith(selectedMonth));
     
     return postos.map(p => {
       const postEntries = filteredEntries.filter(e => e.postoId === p.id);
@@ -94,7 +94,7 @@ export default function CostsCenterPage() {
 
   const filteredDespesas = useMemo(() => {
     if (!despesas || !selectedMonth) return [];
-    return despesas.filter(d => d.data.startsWith(selectedMonth))
+    return despesas.filter(d => d.data && d.data.startsWith(selectedMonth))
       .sort((a, b) => b.data.localeCompare(a.data));
   }, [despesas, selectedMonth]);
 
@@ -191,24 +191,6 @@ export default function CostsCenterPage() {
                 value={selectedMonth} 
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 className="w-44 h-10 font-bold border-2"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[10px] font-black uppercase text-slate-500">Plantão Ordi (R$)</Label>
-              <Input 
-                type="number" 
-                value={valorOrdinario} 
-                onChange={(e) => setValorOrdinario(Number(e.target.value))}
-                className="w-28 h-10 font-bold text-primary border-2"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[10px] font-black uppercase text-slate-500">Plantão Extra (R$)</Label>
-              <Input 
-                type="number" 
-                value={valorExtra} 
-                onChange={(e) => setValorExtra(Number(e.target.value))}
-                className="w-28 h-10 font-bold text-primary border-2"
               />
             </div>
           </div>
@@ -333,7 +315,6 @@ export default function CostsCenterPage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        {/* Detalhamento por Posto */}
         <div className="bg-white border-2 rounded-xl overflow-hidden shadow-sm">
           <div className="p-4 bg-slate-50 border-b-2">
             <h2 className="text-sm font-black uppercase flex items-center gap-2">
@@ -377,7 +358,6 @@ export default function CostsCenterPage() {
           </Table>
         </div>
 
-        {/* Lançamentos de Despesas Manuais */}
         <div className="bg-white border-2 rounded-xl overflow-hidden shadow-sm">
           <div className="p-4 bg-slate-50 border-b-2 flex justify-between items-center">
             <h2 className="text-sm font-black uppercase flex items-center gap-2">
@@ -398,7 +378,7 @@ export default function CostsCenterPage() {
                 <TableRow key={item.id} className="hover:bg-muted/30 border-b group">
                   <TableCell className="py-3">
                     <div className="flex flex-col">
-                      <span className="text-[9px] font-bold text-muted-foreground">{format(new Date(item.data + 'T00:00:00'), 'dd/MM/yy')}</span>
+                      <span className="text-[9px] font-bold text-muted-foreground">{item.data ? format(new Date(item.data + 'T00:00:00'), 'dd/MM/yy') : '---'}</span>
                       <span className="font-bold text-slate-900 uppercase text-[10px]">{item.descricao}</span>
                     </div>
                   </TableCell>
@@ -442,23 +422,10 @@ export default function CostsCenterPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteExpense} className="bg-red-600">Excluir</AlertDialogAction>
+            <AlertDialogAction onClick={handleDeleteExpense} className="bg-red-600 text-white hover:bg-red-700">Excluir</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <style jsx global>{`
-        @media print {
-          header, aside, .print-hidden, [data-sidebar="trigger"], [data-sidebar="sidebar"], .sidebar-trigger, nav {
-            display: none !important;
-          }
-          main { padding: 0 !important; margin: 0 !important; }
-          .bg-background, body { background: white !important; }
-          .border-2 { border-width: 1px !important; }
-          .shadow-sm { box-shadow: none !important; }
-          .bg-slate-900 { background-color: #111827 !important; color: white !important; -webkit-print-color-adjust: exact; }
-        }
-      `}</style>
     </div>
   );
 }
