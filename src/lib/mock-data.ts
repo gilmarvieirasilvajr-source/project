@@ -1,4 +1,5 @@
 export const INITIAL_EMPLOYEES_DATA = [
+  { nome: "Adriano", cargo: "VIGILANTE", escalas: [] },
   { nome: "Adriano Bomb", cargo: "VIGILANTE", escalas: [] },
   { nome: "Lucas de Oliv", cargo: "VIGILANTE", escalas: [] },
   { nome: "Zaqueu", cargo: "VIGILANTE", escalas: [] },
