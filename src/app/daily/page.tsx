@@ -183,16 +183,12 @@ export default function DailyLaunchPage() {
                         <SelectContent>
                           <SelectItem value="NONE">Vago / ?</SelectItem>
                           {sortedEmployees.map(emp => {
-                            // Desabilitar apenas se estiver em OUTRO posto. 
-                            // Se for no mesmo posto, permitimos (será EXTRA)
                             const jaEscaladoEmOutro = dayEntries?.find(e => e.funcionarioId === emp.id && e.postoId !== posto.id);
-                            const jaEscaladoNestePosto = dayEntries?.find(e => e.funcionarioId === emp.id && e.postoId === posto.id);
                             
                             return (
                               <SelectItem key={emp.id} value={emp.id} disabled={!!jaEscaladoEmOutro}>
                                 {emp.nome} 
                                 {jaEscaladoEmOutro ? ` (Ocupado: ${postos?.find(p => p.id === jaEscaladoEmOutro.postoId)?.nome})` : ''}
-                                {jaEscaladoNestePosto ? ' (VAI SER EXTRA)' : ''}
                               </SelectItem>
                             );
                           })}
@@ -224,13 +220,11 @@ export default function DailyLaunchPage() {
                           <SelectItem value="NONE">Vago / ?</SelectItem>
                           {sortedEmployees.map(emp => {
                             const jaEscaladoEmOutro = dayEntries?.find(e => e.funcionarioId === emp.id && e.postoId !== posto.id);
-                            const jaEscaladoNestePosto = dayEntries?.find(e => e.funcionarioId === emp.id && e.postoId === posto.id);
                             
                             return (
                               <SelectItem key={emp.id} value={emp.id} disabled={!!jaEscaladoEmOutro}>
                                 {emp.nome}
                                 {jaEscaladoEmOutro ? ` (Ocupado: ${postos?.find(p => p.id === jaEscaladoEmOutro.postoId)?.nome})` : ''}
-                                {jaEscaladoNestePosto ? ' (VAI SER EXTRA)' : ''}
                               </SelectItem>
                             );
                           })}
