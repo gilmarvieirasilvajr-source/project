@@ -8,13 +8,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Pin, Sun, Moon, Printer, Database, ClipboardList } from "lucide-react";
+import { Loader2, Pin, Sun, Moon, Printer, Database, ClipboardList, Share2 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
 import { INITIAL_POSTOS_DATA } from '@/lib/mock-data';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+
+// Ícone simples do WhatsApp via SVG
+const WhatsAppIcon = () => (
+  <svg 
+    viewBox="0 0 24 24" 
+    width="16" 
+    height="16" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    fill="none" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    className="mr-2"
+  >
+    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 1 1-7.6-11.7 8.38 8.38 0 0 1 3.8.9L21 3z"></path>
+  </svg>
+);
 
 export default function DailyLaunchPage() {
   const { user } = useUser();
@@ -105,6 +122,34 @@ export default function DailyLaunchPage() {
     });
   };
 
+  const handleShareWhatsApp = () => {
+    if (!dayEntries || !postos || !employees) return;
+
+    const displayDate = new Date(selectedDate + 'T00:00:00');
+    const dateFormatted = format(displayDate, "dd/MM/yyyy", { locale: ptBR });
+    const weekDay = format(displayDate, "EEEE", { locale: ptBR }).toUpperCase();
+
+    let message = `*ESCALA DIÁRIA ${dateFormatted} (${weekDay})*\n`;
+    message += `Supervisor: _${supervisorName || "Não informado"}_\n\n`;
+
+    const sortedPostos = [...postos].sort((a, b) => a.nome.localeCompare(b.nome));
+
+    sortedPostos.forEach(posto => {
+      const dayEntry = dayEntries.find(e => e.postoId === posto.id && e.periodo === 'DIA');
+      const nightEntry = dayEntries.find(e => e.postoId === posto.id && e.periodo === 'NOITE');
+
+      const dayEmp = employees.find(e => e.id === dayEntry?.funcionarioId)?.nome || "VAGO / ?";
+      const nightEmp = employees.find(e => e.id === nightEntry?.funcionarioId)?.nome || "VAGO / ?";
+
+      message += `*${posto.nome.toUpperCase()}*\n`;
+      message += `☀️ DIA: ${dayEmp}${dayEntry?.tipoTurnoId === 'EXTRA' ? ' (EXTRA)' : ''}\n`;
+      message += `🌙 NOITE: ${nightEmp}${nightEntry?.tipoTurnoId === 'EXTRA' ? ' (EXTRA)' : ''}\n\n`;
+    });
+
+    const encodedMessage = encodeURIComponent(message);
+    window.open(`https://wa.me/?text=${encodedMessage}`, '_blank');
+  };
+
   const bootstrapPostos = async () => {
     if (!db) return;
     const batch = writeBatch(db);
@@ -135,7 +180,10 @@ export default function DailyLaunchPage() {
             <ClipboardList className="h-6 w-6" />
             Portal Web - Lançamentos
           </h1>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={handleShareWhatsApp} className="bg-green-50 hover:bg-green-100 text-green-700 border-green-200">
+              <WhatsAppIcon /> WhatsApp
+            </Button>
             <Button variant="outline" size="sm" onClick={() => window.print()}>
               <Printer className="h-4 w-4 mr-2" /> Imprimir
             </Button>
