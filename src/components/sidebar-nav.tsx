@@ -8,7 +8,8 @@ import {
   BarChart3,
   Folder,
   LayoutGrid,
-  Globe
+  Globe,
+  MapPin
 } from "lucide-react"
 
 import {
@@ -24,6 +25,7 @@ import {
 const menuItems = [
   { icon: Globe, label: "Portal Web", href: "/daily" },
   { icon: CalendarDays, label: "Escala", href: "/monthly" },
+  { icon: MapPin, label: "Postos", href: "/posts" },
   { icon: Users, label: "Funcionários", href: "/employees" },
   { icon: BarChart3, label: "Relatórios", href: "/reports" },
   { icon: Folder, label: "Arquivos", href: "/files" },
