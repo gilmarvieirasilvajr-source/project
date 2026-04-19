@@ -7,8 +7,9 @@ import {
   Calendar, 
   LayoutDashboard, 
   FileBarChart, 
-  ClipboardList,
-  LogOut
+  FolderOpen,
+  LogOut,
+  Grid
 } from "lucide-react"
 
 import {
@@ -23,11 +24,10 @@ import {
 } from "@/components/ui/sidebar"
 
 const menuItems = [
-  { icon: LayoutDashboard, label: "Painel", href: "/" },
-  { icon: Calendar, label: "Escala Mensal", href: "/monthly" },
-  { icon: ClipboardList, label: "Escala Diária", href: "/daily" },
+  { icon: Calendar, label: "Escala", href: "/monthly" },
   { icon: Users, label: "Funcionários", href: "/employees" },
   { icon: FileBarChart, label: "Relatórios", href: "/reports" },
+  { icon: FolderOpen, label: "Arquivos", href: "/archives" },
 ]
 
 export function SidebarNav() {
@@ -36,41 +36,46 @@ export function SidebarNav() {
   return (
     <Sidebar>
       <SidebarHeader className="p-4">
-        <div className="flex items-center gap-2 px-2 py-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Calendar className="h-5 w-5" />
+        <div className="flex items-center gap-3 px-2 py-4">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1e293b] text-white">
+            <Grid className="h-6 w-6" />
           </div>
           <div className="flex flex-col">
-            <span className="text-sm font-semibold leading-none">Gerenciador</span>
-            <span className="text-xs text-muted-foreground">de Escalas</span>
+            <span className="text-lg font-bold leading-none tracking-tight">Escalas</span>
+            <span className="text-xs text-muted-foreground font-medium">Gestão Mensal</span>
           </div>
         </div>
       </SidebarHeader>
       <SidebarSeparator />
-      <SidebarContent>
-        <SidebarMenu className="px-2">
+      <SidebarContent className="mt-4">
+        <SidebarMenu className="px-3 space-y-1">
           {menuItems.map((item) => (
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton 
                 asChild 
                 isActive={pathname === item.href}
                 tooltip={item.label}
+                className={`py-6 px-4 rounded-xl transition-all duration-200 ${
+                  pathname === item.href 
+                    ? "bg-[#1e293b] text-white hover:bg-[#1e293b] hover:text-white" 
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
               >
-                <Link href={item.href}>
-                  <item.icon className="h-4 w-4" />
-                  <span>{item.label}</span>
+                <Link href={item.href} className="flex items-center gap-3">
+                  <item.icon className="h-5 w-5" />
+                  <span className="font-semibold">{item.label}</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
         </SidebarMenu>
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="p-4">
         <SidebarMenu className="px-2">
           <SidebarMenuItem>
-            <SidebarMenuButton className="text-destructive hover:text-destructive">
-              <LogOut className="h-4 w-4" />
-              <span>Sair</span>
+            <SidebarMenuButton className="text-muted-foreground hover:text-destructive transition-colors">
+              <LogOut className="h-5 w-5" />
+              <span className="font-semibold">Sair</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

@@ -10,7 +10,7 @@
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
+    --primary: 222.2 47.4% 11.2%;
     --primary-foreground: 210 40% 98%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
@@ -22,14 +22,14 @@
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
-    --radius: 0.75rem;
+    --ring: 222.2 47.4% 11.2%;
+    --radius: 0.5rem;
     
-    /* Shift specific colors */
-    --shift-folga: 142.1 70.6% 45.3%;
-    --shift-ordin: 24.6 95% 53.1%;
-    --shift-extra: 0 84.2% 60.2%;
-    --header-highlight: 48 96% 89%;
+    /* Cores das escalas da imagem */
+    --shift-folga: 142.1 70.6% 45.3%; /* Verde */
+    --shift-ordin: 24.6 95% 53.1%;  /* Laranja */
+    --shift-extra: 0 84.2% 60.2%;   /* Vermelho */
+    --header-dark: 222.2 47.4% 11.2%; /* Azul Marinho Escuro */
   }
 
   .dark {
@@ -39,7 +39,7 @@
     --card-foreground: 210 40% 98%;
     --popover: 222.2 84% 4.9%;
     --popover-foreground: 210 40% 98%;
-    --primary: 217.2 91.2% 59.8%;
+    --primary: 210 40% 98%;
     --primary-foreground: 222.2 47.4% 11.2%;
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
@@ -65,8 +65,8 @@
 }
 
 @layer utilities {
-  .bg-shift-folga { background-color: hsl(var(--shift-folga)); color: white; }
-  .bg-shift-ordin { background-color: hsl(var(--shift-ordin)); color: white; }
-  .bg-shift-extra { background-color: hsl(var(--shift-extra)); color: white; }
-  .bg-header-highlight { background-color: hsl(var(--header-highlight)); }
+  .bg-shift-folga { background-color: hsl(var(--shift-folga)); }
+  .bg-shift-ordin { background-color: hsl(var(--shift-ordin)); }
+  .bg-shift-extra { background-color: hsl(var(--shift-extra)); }
+  .bg-header-dark { background-color: hsl(var(--header-dark)); }
 }
