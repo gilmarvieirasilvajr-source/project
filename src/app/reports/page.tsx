@@ -23,11 +23,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2, BarChart3, TrendingUp, UserCheck, Printer } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, DollarSign } from "lucide-react";
 
 export default function ReportsPage() {
   const db = useFirestore();
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
+  const [valorPlantao, setValorPlantao] = useState(100);
 
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees, isLoading: loadingEmployees } = useCollection(funcionariosQuery);
@@ -47,20 +50,23 @@ export default function ReportsPage() {
     const empEntries = (entries || []).filter(e => e.funcionarioId === emp.id);
     const ordin = empEntries.filter(e => e.tipoTurnoId === 'ORDIN').length;
     const extra = empEntries.filter(e => e.tipoTurnoId === 'EXTRA').length;
+    const valorTotalOrdinario = ordin * valorPlantao;
+    
     return {
       ...emp,
       ordin,
       extra,
-      total: ordin + extra
+      total: ordin + extra,
+      valorTotalOrdinario
     };
   });
 
   const totalGeralOrdin = stats.reduce((acc, curr) => acc + curr.ordin, 0);
   const totalGeralExtra = stats.reduce((acc, curr) => acc + curr.extra, 0);
+  const valorTotalGeral = totalGeralOrdin * valorPlantao;
 
   const handleConfirmPrint = () => {
     setIsPrintDialogOpen(false);
-    // Pequeno atraso para garantir que o modal fechou completamente antes de chamar a impressão do sistema
     setTimeout(() => {
       window.print();
     }, 500);
@@ -74,43 +80,63 @@ export default function ReportsPage() {
             <BarChart3 className="h-8 w-8 text-primary" />
             Relatórios de Produtividade
           </h1>
-          <p className="text-muted-foreground">Consolidado de plantões e escalas por colaborador.</p>
+          <p className="text-muted-foreground">Consolidado de plantões e valores por colaborador.</p>
         </div>
-        <Button 
-          variant="outline" 
-          onClick={() => setIsPrintDialogOpen(true)}
-          className="bg-white border-2 hover:bg-slate-50"
-        >
-          <Printer className="h-4 w-4 mr-2" />
-          Imprimir Relatório
-        </Button>
+        <div className="flex gap-3">
+          <div className="flex flex-col gap-1">
+            <Label className="text-[10px] font-bold uppercase text-slate-500">Valor Plantão (R$)</Label>
+            <Input 
+              type="number" 
+              value={valorPlantao} 
+              onChange={(e) => setValorPlantao(Number(e.target.value))}
+              className="w-32 h-9 font-bold text-primary border-2"
+            />
+          </div>
+          <Button 
+            variant="outline" 
+            onClick={() => setIsPrintDialogOpen(true)}
+            className="self-end bg-white border-2 hover:bg-slate-50"
+          >
+            <Printer className="h-4 w-4 mr-2" />
+            Imprimir
+          </Button>
+        </div>
       </div>
 
       <div className="hidden print:block text-center border-b-2 pb-6 mb-8">
-        <h1 className="text-2xl font-black uppercase tracking-tighter">Relatório de Produtividade Operacional</h1>
+        <h1 className="text-2xl font-black uppercase tracking-tighter">Relatório de Produtividade e Custos</h1>
         <p className="text-sm font-bold text-muted-foreground mt-1">Unidade de Vigilância Patrimonial</p>
-        <p className="text-xs mt-2 italic">Gerado em: {new Date().toLocaleDateString('pt-BR')} às {new Date().toLocaleTimeString('pt-BR')}</p>
+        <p className="text-xs mt-2 italic">Gerado em: {new Date().toLocaleDateString('pt-BR')} - Valor Base: {valorPlantao.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
         <Card className="border-2 shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-bold uppercase">Total Ordinários</CardTitle>
+            <CardTitle className="text-sm font-bold uppercase">Plantões Ordinários</CardTitle>
             <UserCheck className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-orange-600">{totalGeralOrdin}</div>
-            <p className="text-[10px] text-muted-foreground uppercase font-bold mt-1">Plantões em escala</p>
           </CardContent>
         </Card>
         <Card className="border-2 shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-bold uppercase">Total Extras</CardTitle>
+            <CardTitle className="text-sm font-bold uppercase">Plantões Extras</CardTitle>
             <TrendingUp className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-red-600">{totalGeralExtra}</div>
-            <p className="text-[10px] text-muted-foreground uppercase font-bold mt-1">Lançamentos adicionais</p>
+          </CardContent>
+        </Card>
+        <Card className="border-2 bg-blue-50/30 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-bold uppercase">Total Devido (R$)</CardTitle>
+            <DollarSign className="h-4 w-4 text-blue-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-black text-blue-700">
+              {valorTotalGeral.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+            </div>
           </CardContent>
         </Card>
         <Card className="border-2 bg-slate-50 shadow-sm">
@@ -120,14 +146,13 @@ export default function ReportsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-slate-900">{totalGeralOrdin + totalGeralExtra}</div>
-            <p className="text-[10px] text-muted-foreground uppercase font-bold mt-1">Produtividade da Unidade</p>
           </CardContent>
         </Card>
       </div>
 
       <Card className="border-2 overflow-hidden shadow-sm bg-white">
         <div className="bg-slate-100 px-4 py-3 border-b-2 print:bg-slate-200">
-          <h3 className="text-xs font-black uppercase tracking-widest text-slate-700">Tabela de Produtividade por Colaborador</h3>
+          <h3 className="text-xs font-black uppercase tracking-widest text-slate-700">Tabela de Produtividade e Custos por Colaborador</h3>
         </div>
         <Table>
           <TableHeader className="bg-slate-50">
@@ -136,6 +161,7 @@ export default function ReportsPage() {
               <TableHead className="font-bold uppercase text-[11px] text-slate-900">Cargo</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900">Ordinários</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900">Extras</TableHead>
+              <TableHead className="text-center font-bold uppercase text-[11px] bg-blue-50 text-blue-900 print:bg-slate-100">Total (R$)</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] bg-slate-100 text-slate-900 print:bg-slate-200">Total Geral</TableHead>
             </TableRow>
           </TableHeader>
@@ -146,7 +172,10 @@ export default function ReportsPage() {
                 <TableCell className="text-[10px] font-bold text-muted-foreground uppercase">{item.cargo}</TableCell>
                 <TableCell className="text-center font-black text-orange-600">{item.ordin}</TableCell>
                 <TableCell className="text-center font-black text-red-600">{item.extra}</TableCell>
-                <TableCell className="text-center font-black bg-slate-50 text-slate-900 print:bg-slate-50">{item.total}</TableCell>
+                <TableCell className="text-center font-black bg-blue-50/30 text-blue-700">
+                  {item.valorTotalOrdinario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                </TableCell>
+                <TableCell className="text-center font-black bg-slate-50 text-slate-900">{item.total}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -158,7 +187,7 @@ export default function ReportsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Deseja imprimir o relatório?</AlertDialogTitle>
             <AlertDialogDescription>
-              O sistema irá preparar uma versão formatada para papel A4 com todos os indicadores de produtividade.
+              O sistema irá preparar uma versão formatada com os indicadores de produtividade e valores a pagar.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -196,6 +225,9 @@ export default function ReportsPage() {
           }
           .max-w-6xl {
             max-width: 100% !important;
+          }
+          .bg-blue-50\/30 {
+            background-color: transparent !important;
           }
         }
       `}</style>
