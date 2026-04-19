@@ -24,9 +24,33 @@ export default function MonthlySchedule() {
   const escalasQuery = useMemoFirebase(() => collection(db, 'escalasDiarias'), [db]);
   const { data: entries, isLoading: loadingEntries } = useCollection(escalasQuery);
 
+  // Função para buscar entrada específica por tipo para a planilha
+  const getEntry = (employeeId: string, day: number, type: 'ORDIN' | 'EXTRA') => {
+    const dateStr = `2026-04-${day.toString().padStart(2, '0')}`;
+    if (type === 'ORDIN') {
+      // Busca por ORDIN ou FOLGA na linha principal
+      return entries?.find(e => 
+        e.funcionarioId === employeeId && 
+        e.data === dateStr && 
+        (e.tipoTurnoId === 'ORDIN' || e.tipoTurnoId === 'FOLGA')
+      );
+    } else {
+      // Busca especificamente por EXTRA na linha de baixo
+      return entries?.find(e => 
+        e.funcionarioId === employeeId && 
+        e.data === dateStr && 
+        e.tipoTurnoId === 'EXTRA'
+      );
+    }
+  };
+
   const handleCellClick = (employeeId: string, day: number, currentType?: string) => {
     if (!db) return;
     const dateStr = `2026-04-${day.toString().padStart(2, '0')}`;
+    
+    // Na planilha mensal, usamos um ID previsível para edição direta
+    // Para evitar conflitos com IDs do Lançamento Diário (que usam Posto_Data_Periodo),
+    // o Monthly sempre tenta gerenciar o registro "Base" do dia.
     const docId = `${employeeId}_${dateStr}`;
     const docRef = doc(db, 'escalasDiarias', docId);
 
@@ -60,11 +84,6 @@ export default function MonthlySchedule() {
           requestResourceData: data
         }));
       });
-  };
-
-  const getEntry = (employeeId: string, day: number) => {
-    const dateStr = `2026-04-${day.toString().padStart(2, '0')}`;
-    return entries?.find(e => e.funcionarioId === employeeId && e.data === dateStr);
   };
 
   const bootstrapData = async () => {
@@ -151,8 +170,9 @@ export default function MonthlySchedule() {
           </thead>
           <tbody>
             {(employees || []).sort((a,b) => a.nome.localeCompare(b.nome)).map((emp) => {
-              const rowEntries = DAYS.map(d => getEntry(emp.id, d));
-              const totalPlantões = rowEntries.filter(e => e?.tipoTurnoId === 'ORDIN' || e?.tipoTurnoId === 'EXTRA').length;
+              const ordinEntries = DAYS.map(d => getEntry(emp.id, d, 'ORDIN'));
+              const extraEntries = DAYS.map(d => getEntry(emp.id, d, 'EXTRA'));
+              const totalPlantões = [...ordinEntries, ...extraEntries].filter(e => e?.tipoTurnoId === 'ORDIN' || e?.tipoTurnoId === 'EXTRA').length;
 
               return (
                 <React.Fragment key={emp.id}>
@@ -162,8 +182,8 @@ export default function MonthlySchedule() {
                       <span className="text-[8px] font-normal text-muted-foreground uppercase">{emp.cargo}</span>
                     </td>
                     {DAYS.map(day => {
-                      const entry = getEntry(emp.id, day);
-                      const isMain = entry?.tipoTurnoId === 'ORDIN' || entry?.tipoTurnoId === 'FOLGA';
+                      const entry = getEntry(emp.id, day, 'ORDIN');
+                      const label = entry?.tipoTurnoId === 'ORDIN' ? 'ORDIN' : (entry?.tipoTurnoId === 'FOLGA' ? 'FOLGA' : '');
                       return (
                         <td
                           key={day}
@@ -174,7 +194,7 @@ export default function MonthlySchedule() {
                           )}
                           onClick={() => handleCellClick(emp.id, day, entry?.tipoTurnoId)}
                         >
-                          {isMain ? (entry.tipoTurnoId === 'ORDIN' ? 'ORDIN' : 'FOLGA') : ''}
+                          {label}
                         </td>
                       );
                     })}
@@ -183,7 +203,7 @@ export default function MonthlySchedule() {
                   <tr className="bg-muted/5 hover:bg-muted/30">
                     <td className="border p-1 text-[7px] italic text-muted-foreground px-2">{emp.nome} (EXT)</td>
                     {DAYS.map(day => {
-                      const entry = getEntry(emp.id, day);
+                      const entry = getEntry(emp.id, day, 'EXTRA');
                       const isExtra = entry?.tipoTurnoId === 'EXTRA';
                       return (
                         <td
