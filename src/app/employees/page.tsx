@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, deleteDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { INITIAL_EMPLOYEES_DATA } from '@/lib/mock-data';
 import { 
   Table, 
   TableBody, 
@@ -30,7 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Users, UserPlus, Pencil, Trash2, Loader2, Search } from "lucide-react";
+import { Users, UserPlus, Pencil, Trash2, Loader2, Search, Database } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 export default function EmployeesPage() {
@@ -39,6 +40,7 @@ export default function EmployeesPage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<any>(null);
+  const [isLoadingBatch, setIsLoadingBatch] = useState(false);
   
   // Estados para o formulário
   const [name, setName] = useState('');
@@ -107,6 +109,33 @@ export default function EmployeesPage() {
     }
   };
 
+  const loadDefaultEmployees = async () => {
+    if (!confirm("Isso irá cadastrar todos os funcionários da lista padrão como VIGILANTES. Continuar?")) return;
+    
+    setIsLoadingBatch(true);
+    const batch = writeBatch(db);
+    
+    try {
+      INITIAL_EMPLOYEES_DATA.forEach((empData) => {
+        const id = empData.nome.toLowerCase().replace(/\s/g, '_');
+        const docRef = doc(db, 'funcionarios', id);
+        batch.set(docRef, {
+          id,
+          nome: empData.nome,
+          cargo: "VIGILANTE",
+          dataAdmissao: new Date().toISOString().split('T')[0]
+        }, { merge: true });
+      });
+
+      await batch.commit();
+      toast({ title: "Carga Concluída", description: "Todos os funcionários foram cadastrados." });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erro", description: "Erro ao realizar carga em massa." });
+    } finally {
+      setIsLoadingBatch(false);
+    }
+  };
+
   const openEditDialog = (emp: any) => {
     setSelectedEmployee(emp);
     setName(emp.nome);
@@ -133,48 +162,60 @@ export default function EmployeesPage() {
           <p className="text-muted-foreground">Cadastre e gerencie a equipe de vigilância</p>
         </div>
 
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-header-dark hover:bg-header-dark/90">
-              <UserPlus className="h-4 w-4 mr-2" />
-              Novo Funcionário
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Adicionar Colaborador</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleAddEmployee} className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Nome Completo</Label>
-                <Input 
-                  id="name" 
-                  placeholder="Ex: João Silva" 
-                  value={name} 
-                  onChange={(e) => setName(e.target.value)} 
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="role">Função / Cargo</Label>
-                <Select value={role} onValueChange={setRole}>
-                  <SelectTrigger id="role">
-                    <SelectValue placeholder="Selecione a função" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="VIGILANTE">VIGILANTE</SelectItem>
-                    <SelectItem value="SUPERVISOR">SUPERVISOR</SelectItem>
-                    <SelectItem value="COORDENADOR">COORDENADOR</SelectItem>
-                    <SelectItem value="ADMINISTRATIVO">ADMINISTRATIVO</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <DialogFooter>
-                <Button type="submit" className="bg-header-dark">Salvar Cadastro</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            onClick={loadDefaultEmployees} 
+            disabled={isLoadingBatch}
+            className="border-header-dark text-header-dark hover:bg-header-dark/10"
+          >
+            {isLoadingBatch ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Database className="h-4 w-4 mr-2" />}
+            Carregar Lista Padrão
+          </Button>
+
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-header-dark hover:bg-header-dark/90">
+                <UserPlus className="h-4 w-4 mr-2" />
+                Novo Funcionário
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Adicionar Colaborador</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleAddEmployee} className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Nome Completo</Label>
+                  <Input 
+                    id="name" 
+                    placeholder="Ex: João Silva" 
+                    value={name} 
+                    onChange={(e) => setName(e.target.value)} 
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="role">Função / Cargo</Label>
+                  <Select value={role} onValueChange={setRole}>
+                    <SelectTrigger id="role">
+                      <SelectValue placeholder="Selecione a função" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="VIGILANTE">VIGILANTE</SelectItem>
+                      <SelectItem value="SUPERVISOR">SUPERVISOR</SelectItem>
+                      <SelectItem value="COORDENADOR">COORDENADOR</SelectItem>
+                      <SelectItem value="ADMINISTRATIVO">ADMINISTRATIVO</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <DialogFooter>
+                  <Button type="submit" className="bg-header-dark">Salvar Cadastro</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       <Card>
