@@ -161,7 +161,7 @@ export default function ReportsPage() {
               <TableHead className="font-bold uppercase text-[11px] text-slate-900">Cargo</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900">Ordinários</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900">Extras</TableHead>
-              <TableHead className="text-center font-bold uppercase text-[11px] bg-blue-50 text-blue-900 print:bg-slate-100">Total (R$)</TableHead>
+              <TableHead className="text-center font-bold uppercase text-[11px] bg-blue-50 text-blue-900 print:bg-slate-100">Total Ordi</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] bg-slate-100 text-slate-900 print:bg-slate-200">Total Geral</TableHead>
             </TableRow>
           </TableHeader>
