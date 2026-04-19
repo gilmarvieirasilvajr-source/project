@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, setDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,10 +49,23 @@ export default function DailyLaunchPage() {
   const [supervisorName, setSupervisorName] = useState('');
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
 
-  // Evitar erro de hidratação inicializando a data no cliente
+  // Busca dados do supervisor logado para preencher o nome automaticamente
+  const roleRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'roles_supervisor', user.uid);
+  }, [db, user]);
+  const { data: supervisorRole } = useDoc(roleRef);
+
+  // Evitar erro de hidratação e preencher dados do supervisor
   useEffect(() => {
     setSelectedDate(format(new Date(), 'yyyy-MM-dd'));
   }, []);
+
+  useEffect(() => {
+    if (supervisorRole?.name) {
+      setSupervisorName(supervisorRole.name);
+    }
+  }, [supervisorRole]);
 
   // Carregar Postos
   const postosQuery = useMemoFirebase(() => collection(db, 'postos'), [db]);
@@ -160,7 +173,7 @@ export default function DailyLaunchPage() {
     });
 
     message += `-------------------------------------------\n`;
-    message += `Gerado via Gestão Operacional`;
+    message += `Gerado via Lançamento Diário`;
 
     const encodedMessage = encodeURIComponent(message);
     window.open(`https://wa.me/?text=${encodedMessage}`, '_blank');
@@ -231,7 +244,7 @@ export default function DailyLaunchPage() {
               placeholder="Digite o nome..." 
               value={supervisorName}
               onChange={(e) => setSupervisorName(e.target.value)}
-              className="border-2"
+              className="border-2 font-bold"
             />
           </div>
         </div>
@@ -242,7 +255,7 @@ export default function DailyLaunchPage() {
           <h2 className="text-sm font-black uppercase">
             *ESCALA DIÁRIA {format(displayDate, "dd/MM/yyyy", { locale: ptBR })} ({format(displayDate, "EEEE", { locale: ptBR }).toUpperCase()})*
           </h2>
-          <p className="text-xs font-bold mt-2 text-left px-2 border-t pt-2">
+          <p className="text-xs font-bold mt-2 text-left px-2 border-t pt-2 uppercase">
             Supervisor - <span className="underline">{supervisorName || "_________"}</span>
           </p>
         </div>
