@@ -76,11 +76,11 @@ export default function RootLayout({
             <SidebarProvider>
               <SidebarNav />
               <SidebarInset>
-                <header className="flex h-14 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 print:hidden">
+                <header className="flex h-14 items-center gap-4 border-b bg-background px-4 print:hidden">
                   <SidebarTrigger />
                   <div className="flex-1 font-semibold text-lg text-header-dark">Gestão Operacional</div>
                 </header>
-                <main className="p-4 md:p-6 lg:p-8 flex-1">
+                <main className="p-4 md:p-6 lg:p-8 flex-1 bg-white">
                   {children}
                 </main>
               </SidebarInset>
