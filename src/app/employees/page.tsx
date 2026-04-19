@@ -19,6 +19,13 @@ import {
   DialogTrigger,
   DialogFooter
 } from "@/components/ui/dialog";
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -150,13 +157,17 @@ export default function EmployeesPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="role">Função / Cargo</Label>
-                <Input 
-                  id="role" 
-                  placeholder="Ex: VIGILANTE" 
-                  value={role} 
-                  onChange={(e) => setRole(e.target.value)} 
-                  required
-                />
+                <Select value={role} onValueChange={setRole}>
+                  <SelectTrigger id="role">
+                    <SelectValue placeholder="Selecione a função" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="VIGILANTE">VIGILANTE</SelectItem>
+                    <SelectItem value="SUPERVISOR">SUPERVISOR</SelectItem>
+                    <SelectItem value="COORDENADOR">COORDENADOR</SelectItem>
+                    <SelectItem value="ADMINISTRATIVO">ADMINISTRATIVO</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <DialogFooter>
                 <Button type="submit" className="bg-header-dark">Salvar Cadastro</Button>
@@ -237,12 +248,17 @@ export default function EmployeesPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-role">Função / Cargo</Label>
-              <Input 
-                id="edit-role" 
-                value={role} 
-                onChange={(e) => setRole(e.target.value)} 
-                required
-              />
+              <Select value={role} onValueChange={setRole}>
+                <SelectTrigger id="edit-role">
+                  <SelectValue placeholder="Selecione a função" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="VIGILANTE">VIGILANTE</SelectItem>
+                  <SelectItem value="SUPERVISOR">SUPERVISOR</SelectItem>
+                  <SelectItem value="COORDENADOR">COORDENADOR</SelectItem>
+                  <SelectItem value="ADMINISTRATIVO">ADMINISTRATIVO</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <DialogFooter>
               <Button type="submit" className="bg-header-dark">Atualizar Dados</Button>
