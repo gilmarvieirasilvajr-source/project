@@ -2,61 +2,53 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // --- Helper Functions ---
+    
+    // Auxiliares
     function isSignedIn() {
       return request.auth != null;
     }
-
+    
     function isAdmin() {
       return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
     }
-
+    
     function isSupervisor() {
       return isSignedIn() && exists(/databases/$(database)/documents/roles_supervisor/$(request.auth.uid));
     }
-
+    
     function isManagement() {
       return isAdmin() || isSupervisor();
     }
 
-    // --- Collection Rules ---
-    // Permite leitura para qualquer usuário autenticado em todas as coleções principais
-    // Escrita restrita a supervisores/administradores
-
-    match /roles_admin/{adminId} {
+    // Regra Global de Leitura: Qualquer usuário logado pode ler todas as tabelas principais
+    // Isso evita erros de permissão ao visualizar escalas, despesas e listas
+    match /{document=**} {
       allow read: if isSignedIn();
+    }
+
+    // Regras de Escrita Restritas
+    match /roles_admin/{uid} {
       allow write: if isAdmin();
     }
 
-    match /roles_supervisor/{supervisorId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && request.auth.uid == supervisorId;
+    match /roles_supervisor/{uid} {
+      allow create, update: if isSignedIn() && request.auth.uid == uid;
       allow delete: if isAdmin();
     }
 
-    match /funcionarios/{funcionarioId} {
-      allow read: if isSignedIn();
+    match /funcionarios/{id} {
       allow write: if isManagement();
     }
 
-    match /postos/{postoId} {
-      allow read: if isSignedIn();
+    match /postos/{id} {
       allow write: if isManagement();
     }
 
-    match /tiposTurno/{tipoTurnoId} {
-      allow read: if isSignedIn();
+    match /escalasDiarias/{id} {
       allow write: if isManagement();
     }
 
-    match /escalasDiarias/{escalaDiariaId} {
-      allow read: if isSignedIn();
-      allow write: if isManagement();
-    }
-
-    match /despesas/{despesaId} {
-      allow read: if isSignedIn();
+    match /despesas/{id} {
       allow write: if isManagement();
     }
   }

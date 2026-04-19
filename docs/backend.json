@@ -2,248 +2,96 @@
 {
   "entities": {
     "Funcionario": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Funcionario",
       "type": "object",
-      "description": "Represents an employee registered in the system.",
+      "description": "Dados cadastrais do colaborador (vigilante ou supervisor).",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Funcionario entity."
-        },
-        "nome": {
-          "type": "string",
-          "description": "Full name of the employee."
-        },
-        "cargo": {
-          "type": "string",
-          "description": "The position or role of the employee within the organization."
-        },
-        "email": {
-          "type": "string",
-          "description": "Email address of the employee for contact.",
-          "format": "email"
-        },
-        "telefone": {
-          "type": "string",
-          "description": "Contact phone number of the employee."
-        },
-        "dataAdmissao": {
-          "type": "string",
-          "description": "The date when the employee was hired.",
-          "format": "date"
-        }
+        "id": { "type": "string" },
+        "nome": { "type": "string" },
+        "cargo": { "type": "string", "enum": ["VIGILANTE", "SUPERVISOR", "COORDENADOR"] },
+        "dataAdmissao": { "type": "string", "format": "date" }
       },
-      "required": [
-        "id",
-        "nome",
-        "cargo",
-        "dataAdmissao"
-      ]
+      "required": ["id", "nome", "cargo"]
     },
     "Posto": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Posto",
       "type": "object",
-      "description": "Represents a fixed work post or station where employees can be assigned.",
+      "description": "Definição de postos de serviço da unidade.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Posto entity."
-        },
-        "nome": {
-          "type": "string",
-          "description": "The name of the work post (e.g., 'Recepção', 'Produção Linha A')."
-        },
-        "descricao": {
-          "type": "string",
-          "description": "A detailed description of the work post, including its responsibilities or location."
-        }
+        "id": { "type": "string" },
+        "nome": { "type": "string" },
+        "descricao": { "type": "string" }
       },
-      "required": [
-        "id",
-        "nome"
-      ]
-    },
-    "TipoTurno": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "TipoTurno",
-      "type": "object",
-      "description": "Defines the different types of shifts an employee can be assigned, such as 'ORDIN', 'EXTRA', or 'FOLGA'.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the TipoTurno entity."
-        },
-        "nome": {
-          "type": "string",
-          "description": "The short name or code for the shift type (e.g., 'ORDIN', 'EXTRA', 'FOLGA')."
-        },
-        "descricao": {
-          "type": "string",
-          "description": "A more descriptive name for the shift type (e.g., 'Turno Ordinário', 'Turno Extra', 'Folga')."
-        },
-        "cor": {
-          "type": "string",
-          "description": "The color code associated with this shift type, used for UI representation (e.g., 'laranja', 'vermelho', 'verde')."
-        }
-      },
-      "required": [
-        "id",
-        "nome",
-        "descricao",
-        "cor"
-      ]
+      "required": ["id", "nome"]
     },
     "EscalaDiaria": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "EscalaDiaria",
       "type": "object",
-      "description": "Represents a single daily schedule entry made by a supervisor, assigning an employee to a specific shift type and, optionally, a post for a given date.",
+      "description": "Registro de alocação diária de um funcionário em um posto.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the EscalaDiaria entity."
-        },
-        "data": {
-          "type": "string",
-          "description": "The specific date for this daily schedule entry.",
-          "format": "date"
-        },
-        "funcionarioId": {
-          "type": "string",
-          "description": "Reference to the Funcionario assigned."
-        },
-        "tipoTurnoId": {
-          "type": "string",
-          "description": "Reference to the TipoTurno assigned."
-        },
-        "postoId": {
-          "type": "string",
-          "description": "Optional reference to the Posto."
-        },
-        "observacoes": {
-          "type": "string",
-          "description": "Any additional notes."
-        }
+        "id": { "type": "string" },
+        "data": { "type": "string", "format": "date" },
+        "funcionarioId": { "type": "string" },
+        "postoId": { "type": "string" },
+        "tipoTurnoId": { "type": "string", "enum": ["ORDIN", "EXTRA", "FOLGA"] },
+        "periodo": { "type": "string", "enum": ["DIA", "NOITE"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "data",
-        "funcionarioId",
-        "tipoTurnoId"
-      ]
+      "required": ["id", "data", "funcionarioId", "tipoTurnoId"]
     },
     "Despesa": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Despesa",
       "type": "object",
-      "description": "Represents a daily operational expense recorded in the cost center.",
+      "description": "Lançamento manual de custo operacional no centro de custos.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the expense."
-        },
-        "descricao": {
-          "type": "string",
-          "description": "Description of the expense."
-        },
-        "valor": {
-          "type": "number",
-          "description": "The monetary value of the expense."
-        },
-        "data": {
-          "type": "string",
-          "description": "The date of the expense.",
-          "format": "date"
-        }
+        "id": { "type": "string" },
+        "descricao": { "type": "string" },
+        "valor": { "type": "number" },
+        "data": { "type": "string", "format": "date" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "descricao",
-        "valor",
-        "data"
-      ]
+      "required": ["id", "descricao", "valor", "data"]
+    },
+    "RoleSupervisor": {
+      "title": "RoleSupervisor",
+      "type": "object",
+      "description": "Mapeamento de UIDs autorizados para acesso de supervisão.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "funcionarioId": { "type": "string" },
+        "lastLogin": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name"]
     }
   },
   "auth": {
-    "providers": [
-      "password",
-      "anonymous"
-    ]
+    "providers": ["password", "anonymous"]
   },
   "firestore": {
-    "structure": [
-      {
-        "path": "/roles_admin/{adminId}",
-        "definition": {
-          "entityName": "admin",
-          "schema": {
-            "$ref": "#/backend/entities/admin"
-          },
-          "description": "Stores UIDs of users who have administrator privileges."
-        }
-      },
-      {
-        "path": "/roles_supervisor/{supervisorId}",
-        "definition": {
-          "entityName": "supervisor",
-          "schema": {
-            "$ref": "#/backend/entities/supervisor"
-          },
-          "description": "Stores UIDs of users who have supervisor privileges."
-        }
-      },
-      {
-        "path": "/funcionarios/{funcionarioId}",
-        "definition": {
-          "entityName": "Funcionario",
-          "schema": {
-            "$ref": "#/backend/entities/Funcionario"
-          },
-          "description": "Stores details for each employee."
-        }
-      },
-      {
-        "path": "/postos/{postoId}",
-        "definition": {
-          "entityName": "Posto",
-          "schema": {
-            "$ref": "#/backend/entities/Posto"
-          },
-          "description": "Stores definitions of fixed work posts."
-        }
-      },
-      {
-        "path": "/tiposTurno/{tipoTurnoId}",
-        "definition": {
-          "entityName": "TipoTurno",
-          "schema": {
-            "$ref": "#/backend/entities/TipoTurno"
-          },
-          "description": "Stores definitions of shift types."
-        }
-      },
-      {
-        "path": "/escalasDiarias/{escalaDiariaId}",
-        "definition": {
-          "entityName": "EscalaDiaria",
-          "schema": {
-            "$ref": "#/backend/entities/EscalaDiaria"
-          },
-          "description": "Stores individual daily schedule entries."
-        }
-      },
-      {
-        "path": "/despesas/{despesaId}",
-        "definition": {
-          "entityName": "Despesa",
-          "schema": {
-            "$ref": "#/backend/entities/Despesa"
-          },
-          "description": "Stores daily operational expenses managed in the cost center."
-        }
-      }
-    ]
+    "/funcionarios/{funcionarioId}": {
+      "schema": "#/backend/entities/Funcionario",
+      "description": "Coleção de funcionários da unidade."
+    },
+    "/postos/{postoId}": {
+      "schema": "#/backend/entities/Posto",
+      "description": "Coleção de postos de serviço ativos."
+    },
+    "/escalasDiarias/{escalaId}": {
+      "schema": "#/backend/entities/EscalaDiaria",
+      "description": "Lançamentos de plantões e escalas."
+    },
+    "/despesas/{despesaId}": {
+      "schema": "#/backend/entities/Despesa",
+      "description": "Registro de despesas operacionais manuais."
+    },
+    "/roles_supervisor/{uid}": {
+      "schema": "#/backend/entities/RoleSupervisor",
+      "description": "Autorização de supervisores."
+    },
+    "/roles_admin/{uid}": {
+      "schema": { "type": "object" },
+      "description": "Autorização de administradores."
+    }
   }
 }
