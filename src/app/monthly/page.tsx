@@ -1,22 +1,26 @@
+
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
-import { INITIAL_EMPLOYEES_DATA } from '@/lib/mock-data';
 import { Button } from "@/components/ui/button";
-import { Loader2, Printer, Database } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Loader2, Printer, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { toast } from "@/hooks/use-toast";
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
-const DAYS = Array.from({ length: 30 }, (_, i) => i + 1);
-const WEEKDAYS = ["Qua", "Qui", "Sex", "Sáb", "Dom", "Seg", "Ter"];
+const WEEKDAYS_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 export default function MonthlySchedule() {
-  const { user } = useUser();
   const db = useFirestore();
+  const [currentDate, setCurrentDate] = useState(new Date());
+
+  const monthStart = startOfMonth(currentDate);
+  const monthEnd = endOfMonth(currentDate);
+  const daysInMonth = eachDayOfInterval({ start: monthStart, end: monthEnd });
+  const monthLabel = format(currentDate, "MMMM yyyy", { locale: ptBR });
 
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees, isLoading: loadingEmployees } = useCollection(funcionariosQuery);
@@ -24,90 +28,32 @@ export default function MonthlySchedule() {
   const escalasQuery = useMemoFirebase(() => collection(db, 'escalasDiarias'), [db]);
   const { data: entries, isLoading: loadingEntries } = useCollection(escalasQuery);
 
-  // Função para buscar entrada específica por tipo para a planilha
-  const getEntry = (employeeId: string, day: number, type: 'ORDIN' | 'EXTRA') => {
-    const dateStr = `2026-04-${day.toString().padStart(2, '0')}`;
-    if (type === 'ORDIN') {
-      // Busca por ORDIN ou FOLGA na linha principal
-      return entries?.find(e => 
-        e.funcionarioId === employeeId && 
-        e.data === dateStr && 
-        (e.tipoTurnoId === 'ORDIN' || e.tipoTurnoId === 'FOLGA')
-      );
-    } else {
-      // Busca especificamente por EXTRA na linha de baixo
-      return entries?.find(e => 
-        e.funcionarioId === employeeId && 
-        e.data === dateStr && 
-        e.tipoTurnoId === 'EXTRA'
-      );
-    }
+  const getDayEntries = (employeeId: string, date: Date) => {
+    const dateStr = format(date, 'yyyy-MM-dd');
+    return entries?.filter(e => e.funcionarioId === employeeId && e.data === dateStr) || [];
   };
 
-  const handleCellClick = (employeeId: string, day: number, currentType?: string) => {
+  const handleCellClick = (employeeId: string, date: Date, type: 'ORDIN' | 'FOLGA' | 'EXTRA') => {
     if (!db) return;
-    const dateStr = `2026-04-${day.toString().padStart(2, '0')}`;
-    
-    // Na planilha mensal, usamos um ID previsível para edição direta
-    // Para evitar conflitos com IDs do Lançamento Diário (que usam Posto_Data_Periodo),
-    // o Monthly sempre tenta gerenciar o registro "Base" do dia.
-    const docId = `${employeeId}_${dateStr}`;
+    const dateStr = format(date, 'yyyy-MM-dd');
+    const docId = `MANUAL_${employeeId}_${dateStr}_${type}`;
     const docRef = doc(db, 'escalasDiarias', docId);
 
-    if (currentType === 'EXTRA') {
-      deleteDoc(docRef).catch(async () => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'delete'
-        }));
-      });
+    const existing = getDayEntries(employeeId, date).find(e => e.tipoTurnoId === type);
+
+    if (existing) {
+      deleteDoc(doc(db, 'escalasDiarias', existing.id));
       return;
     }
 
-    let nextType = 'ORDIN';
-    if (currentType === 'ORDIN') nextType = 'FOLGA';
-    else if (currentType === 'FOLGA') nextType = 'EXTRA';
-
-    const data = {
+    setDoc(docRef, {
       id: docId,
       funcionarioId: employeeId,
       data: dateStr,
-      tipoTurnoId: nextType,
-      postoId: 'PADRAO'
-    };
-
-    setDoc(docRef, data, { merge: true })
-      .catch(async () => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'write',
-          requestResourceData: data
-        }));
-      });
-  };
-
-  const bootstrapData = async () => {
-    if (!db) return;
-    const batch = writeBatch(db);
-
-    try {
-      INITIAL_EMPLOYEES_DATA.forEach((data, index) => {
-        const empId = `${data.nome.toLowerCase().replace(/\s/g, '_')}_${index}`;
-        const empRef = doc(db, 'funcionarios', empId);
-        
-        batch.set(empRef, {
-          id: empId,
-          nome: data.nome,
-          cargo: data.cargo,
-          dataAdmissao: '2024-01-01'
-        });
-      });
-
-      await batch.commit();
-      toast({ title: "Sucesso!", description: "Dados da imagem carregados com sucesso." });
-    } catch (e) {
-      toast({ variant: "destructive", title: "Erro na carga", description: "Não foi possível carregar os dados." });
-    }
+      tipoTurnoId: type,
+      postoId: 'MANUAL',
+      updatedAt: new Date().toISOString()
+    });
   };
 
   if (loadingEmployees || loadingEntries) {
@@ -118,15 +64,28 @@ export default function MonthlySchedule() {
     );
   }
 
+  const sortedEmployees = [...(employees || [])].sort((a, b) => a.nome.localeCompare(b.nome));
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-header-dark">Abril 2026</h1>
-          <div className="flex items-center gap-4 mt-1">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 rounded-xl border shadow-sm print:hidden">
+        <div className="flex items-center gap-4">
+          <Button variant="outline" size="icon" onClick={() => setCurrentDate(subMonths(currentDate, 1))}>
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <h1 className="text-xl font-black uppercase tracking-tighter min-w-[150px] text-center">
+            {monthLabel}
+          </h1>
+          <Button variant="outline" size="icon" onClick={() => setCurrentDate(addMonths(currentDate, 1))}>
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+        
+        <div className="flex flex-wrap gap-4 items-center">
+          <div className="flex items-center gap-4 border-r pr-4">
             <div className="flex items-center gap-1">
               <div className="w-3 h-3 bg-shift-ordin rounded-sm" />
-              <span className="text-[10px] font-bold">ORDINÁRIO</span>
+              <span className="text-[10px] font-bold">ORDI</span>
             </div>
             <div className="flex items-center gap-1">
               <div className="w-3 h-3 bg-shift-folga rounded-sm" />
@@ -134,97 +93,99 @@ export default function MonthlySchedule() {
             </div>
             <div className="flex items-center gap-1">
               <div className="w-3 h-3 bg-shift-extra rounded-sm" />
-              <span className="text-[10px] font-bold">EXTRA</span>
+              <span className="text-[10px] font-bold">EXT</span>
             </div>
           </div>
-        </div>
-        <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => window.print()}>
             <Printer className="h-4 w-4 mr-2" />
-            Imprimir
-          </Button>
-          <Button variant="default" size="sm" onClick={bootstrapData} className="bg-header-dark">
-            <Database className="h-4 w-4 mr-2" />
-            Alimentar Base (Dados Imagem)
+            Imprimir PDF
           </Button>
         </div>
       </div>
 
-      <div className="overflow-x-auto border-2 rounded-lg shadow-sm bg-white print:border-none">
+      <div className="overflow-x-auto border rounded-lg bg-white shadow-md print:border-none print:shadow-none">
         <table className="w-full text-[9px] border-collapse">
-          <thead className="bg-header-dark text-white sticky top-0 z-10">
-            <tr>
-              <th className="border p-1 min-w-[140px] text-left uppercase" rowSpan={2}>Funcionário / Cargo</th>
-              {DAYS.map(day => (
-                <th key={day} className="border p-1 min-w-[28px] text-center font-normal">
-                  {WEEKDAYS[(day - 1 + 0) % 7]}
+          <thead>
+            <tr className="bg-header-dark text-white">
+              <th className="border p-2 text-left min-w-[140px] sticky left-0 bg-header-dark z-20">VIGILANTE</th>
+              {daysInMonth.map((day, i) => (
+                <th key={i} className={cn(
+                  "border p-1 min-w-[30px] text-center",
+                  (getDay(day) === 0 || getDay(day) === 6) && "bg-slate-700"
+                )}>
+                  <span className="block text-[7px] font-normal opacity-80">{WEEKDAYS_SHORT[getDay(day)]}</span>
+                  <span className="block font-bold">{format(day, 'dd')}</span>
                 </th>
               ))}
-              <th className="border p-1 min-w-[40px]" rowSpan={2}>TOT</th>
-            </tr>
-            <tr>
-              {DAYS.map(day => (
-                <th key={day} className="border p-1 text-center font-bold">{day}</th>
-              ))}
+              <th className="border p-2 min-w-[40px] text-center">TOTAL</th>
             </tr>
           </thead>
           <tbody>
-            {(employees || []).sort((a,b) => a.nome.localeCompare(b.nome)).map((emp) => {
-              const ordinEntries = DAYS.map(d => getEntry(emp.id, d, 'ORDIN'));
-              const extraEntries = DAYS.map(d => getEntry(emp.id, d, 'EXTRA'));
-              const totalPlantões = [...ordinEntries, ...extraEntries].filter(e => e?.tipoTurnoId === 'ORDIN' || e?.tipoTurnoId === 'EXTRA').length;
+            {sortedEmployees.map((emp) => {
+              const empMonthEntries = entries?.filter(e => e.funcionarioId === emp.id && e.data.startsWith(format(currentDate, 'yyyy-MM'))) || [];
+              const totalPlantões = empMonthEntries.filter(e => e.tipoTurnoId === 'ORDIN' || e.tipoTurnoId === 'EXTRA').length;
 
               return (
-                <React.Fragment key={emp.id}>
-                  <tr className="hover:bg-muted/30">
-                    <td className="border p-1 font-bold bg-muted/10 leading-tight">
-                      {emp.nome} <br />
-                      <span className="text-[8px] font-normal text-muted-foreground uppercase">{emp.cargo}</span>
-                    </td>
-                    {DAYS.map(day => {
-                      const entry = getEntry(emp.id, day, 'ORDIN');
-                      const label = entry?.tipoTurnoId === 'ORDIN' ? 'ORDIN' : (entry?.tipoTurnoId === 'FOLGA' ? 'FOLGA' : '');
-                      return (
-                        <td
-                          key={day}
-                          className={cn(
-                            "border p-0 text-center cursor-pointer transition-colors h-7 select-none",
-                            entry?.tipoTurnoId === 'ORDIN' && "bg-shift-ordin text-white font-bold",
-                            entry?.tipoTurnoId === 'FOLGA' && "bg-shift-folga text-white font-bold"
-                          )}
-                          onClick={() => handleCellClick(emp.id, day, entry?.tipoTurnoId)}
-                        >
-                          {label}
-                        </td>
-                      );
-                    })}
-                    <td className="border p-1 text-center font-bold bg-muted/20" rowSpan={2}>{totalPlantões}</td>
-                  </tr>
-                  <tr className="bg-muted/5 hover:bg-muted/30">
-                    <td className="border p-1 text-[7px] italic text-muted-foreground px-2">{emp.nome} (EXT)</td>
-                    {DAYS.map(day => {
-                      const entry = getEntry(emp.id, day, 'EXTRA');
-                      const isExtra = entry?.tipoTurnoId === 'EXTRA';
-                      return (
-                        <td
-                          key={day}
-                          className={cn(
-                            "border p-0 text-center cursor-pointer transition-colors h-4 select-none text-[7px]",
-                            isExtra && "bg-shift-extra text-white font-bold"
-                          )}
-                          onClick={() => handleCellClick(emp.id, day, entry?.tipoTurnoId)}
-                        >
-                          {isExtra ? 'EXTRA' : ''}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                </React.Fragment>
+                <tr key={emp.id} className="hover:bg-slate-50 transition-colors">
+                  <td className="border p-2 font-bold bg-white sticky left-0 z-10 border-r-2">
+                    <div className="flex flex-col leading-tight">
+                      <span className="truncate uppercase">{emp.nome}</span>
+                      <span className="text-[7px] text-muted-foreground font-normal">{emp.cargo}</span>
+                    </div>
+                  </td>
+                  {daysInMonth.map((day, i) => {
+                    const dayEntries = getDayEntries(emp.id, day);
+                    const isOrdin = dayEntries.some(e => e.tipoTurnoId === 'ORDIN');
+                    const isExtra = dayEntries.some(e => e.tipoTurnoId === 'EXTRA');
+                    const isFolga = dayEntries.some(e => e.tipoTurnoId === 'FOLGA');
+
+                    return (
+                      <td key={i} className="border p-0 relative h-10 group">
+                        <div className="flex flex-col h-full">
+                          <button 
+                            onClick={() => handleCellClick(emp.id, day, 'ORDIN')}
+                            className={cn(
+                              "flex-1 flex items-center justify-center font-black transition-colors",
+                              isOrdin ? "bg-shift-ordin text-white" : (isFolga ? "bg-shift-folga text-white" : "hover:bg-slate-100")
+                            )}
+                          >
+                            {isOrdin ? 'O' : (isFolga ? 'F' : '')}
+                          </button>
+                          <button 
+                            onClick={() => handleCellClick(emp.id, day, 'EXTRA')}
+                            className={cn(
+                              "h-1/3 flex items-center justify-center text-[7px] font-black border-t",
+                              isExtra ? "bg-shift-extra text-white" : "hover:bg-slate-200"
+                            )}
+                          >
+                            {isExtra ? 'EXT' : ''}
+                          </button>
+                        </div>
+                      </td>
+                    );
+                  })}
+                  <td className="border p-2 text-center font-black bg-slate-50 text-[11px]">
+                    {totalPlantões}
+                  </td>
+                </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+
+      <style jsx global>{`
+        @media print {
+          .sidebar-trigger, header, .print-hidden, [data-sidebar="trigger"], [data-sidebar="sidebar"], aside, nav {
+            display: none !important;
+          }
+          main { padding: 0 !important; margin: 0 !important; }
+          .bg-white { border: none !important; box-shadow: none !important; }
+          body { background: white !important; }
+          table { width: 100% !important; }
+          th.sticky, td.sticky { position: static !important; }
+        }
+      `}</style>
     </div>
   );
 }

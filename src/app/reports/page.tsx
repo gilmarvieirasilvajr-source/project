@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -26,13 +27,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, Trophy } from "lucide-react";
+import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, Trophy, Calendar } from "lucide-react";
+import { format, startOfMonth, endOfMonth } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
 export default function ReportsPage() {
   const db = useFirestore();
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
   const [valorOrdinario, setValorOrdinario] = useState(100);
   const [valorExtra, setValorExtra] = useState(100);
+  const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
 
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees, isLoading: loadingEmployees } = useCollection(funcionariosQuery);
@@ -48,8 +52,10 @@ export default function ReportsPage() {
     );
   }
 
+  const filteredEntries = entries?.filter(e => e.data.startsWith(selectedMonth)) || [];
+
   const stats = (employees || []).sort((a, b) => a.nome.localeCompare(b.nome)).map(emp => {
-    const empEntries = (entries || []).filter(e => e.funcionarioId === emp.id);
+    const empEntries = filteredEntries.filter(e => e.funcionarioId === emp.id);
     const ordin = empEntries.filter(e => e.tipoTurnoId === 'ORDIN').length;
     const extra = empEntries.filter(e => e.tipoTurnoId === 'EXTRA').length;
     const valorTotalOrdinario = ordin * valorOrdinario;
@@ -73,8 +79,7 @@ export default function ReportsPage() {
   const totalGeralExtraValor = stats.reduce((acc, curr) => acc + curr.valorTotalExtra, 0);
   const valorTotalGeral = totalGeralOrdinValor + totalGeralExtraValor;
 
-  // Encontrar o funcionário mais produtivo
-  const mostProductive = stats.length > 0 
+  const mostProductive = stats.length > 0 && totalGeralPlantõesCount > 0
     ? [...stats].sort((a, b) => b.total - a.total)[0] 
     : null;
 
@@ -87,158 +92,156 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto pb-12">
-      <div className="flex justify-between items-start print:hidden">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-bold text-header-dark flex items-center gap-2">
-            <BarChart3 className="h-8 w-8 text-primary" />
-            Relatórios de Produtividade
-          </h1>
-          <p className="text-muted-foreground">Consolidado de plantões e valores por colaborador.</p>
-        </div>
-        <div className="flex gap-4">
-          <div className="flex flex-col gap-1">
-            <Label className="text-[10px] font-bold uppercase text-slate-500">Valor Ordi (R$)</Label>
-            <Input 
-              type="number" 
-              value={valorOrdinario} 
-              onChange={(e) => setValorOrdinario(Number(e.target.value))}
-              className="w-28 h-9 font-bold text-primary border-2"
-            />
+      <div className="flex flex-col md:flex-row justify-between items-start gap-6 print:hidden bg-white p-6 rounded-xl border shadow-sm">
+        <div className="space-y-4 flex-1">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-black text-header-dark flex items-center gap-2 uppercase tracking-tighter">
+              <BarChart3 className="h-6 w-6 text-primary" />
+              Produtividade
+            </h1>
+            <p className="text-xs text-muted-foreground font-bold uppercase">Relatório Financeiro e Operacional</p>
           </div>
-          <div className="flex flex-col gap-1">
-            <Label className="text-[10px] font-bold uppercase text-slate-500">Valor Extra (R$)</Label>
-            <Input 
-              type="number" 
-              value={valorExtra} 
-              onChange={(e) => setValorExtra(Number(e.target.value))}
-              className="w-28 h-9 font-bold text-primary border-2"
-            />
+          
+          <div className="flex flex-wrap gap-4">
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase text-slate-500">Período</Label>
+              <Input 
+                type="month" 
+                value={selectedMonth} 
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="w-44 h-10 font-bold border-2"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase text-slate-500">Valor Ordi (R$)</Label>
+              <Input 
+                type="number" 
+                value={valorOrdinario} 
+                onChange={(e) => setValorOrdinario(Number(e.target.value))}
+                className="w-28 h-10 font-bold text-primary border-2"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase text-slate-500">Valor Ext (R$)</Label>
+              <Input 
+                type="number" 
+                value={valorExtra} 
+                onChange={(e) => setValorExtra(Number(e.target.value))}
+                className="w-28 h-10 font-bold text-primary border-2"
+              />
+            </div>
           </div>
-          <Button 
-            variant="outline" 
-            onClick={() => setIsPrintDialogOpen(true)}
-            className="self-end bg-white border-2 hover:bg-slate-50"
-          >
-            <Printer className="h-4 w-4 mr-2" />
-            Imprimir
-          </Button>
         </div>
-      </div>
-
-      <div className="hidden print:block text-center border-b-2 pb-6 mb-8">
-        <h1 className="text-2xl font-black uppercase tracking-tighter">Relatório de Produtividade e Custos</h1>
-        <p className="text-sm font-bold text-muted-foreground mt-1">Unidade de Vigilância Patrimonial</p>
-        <p className="text-xs mt-2 italic">
-          Gerado em: {new Date().toLocaleDateString('pt-BR')} 
-          - Valor Ordi: {valorOrdinario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-          - Valor Extra: {valorExtra.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-        </p>
+        
+        <Button 
+          variant="outline" 
+          onClick={() => setIsPrintDialogOpen(true)}
+          className="self-end h-10 bg-white border-2 hover:bg-slate-50 font-bold"
+        >
+          <Printer className="h-4 w-4 mr-2" />
+          IMPRIMIR
+        </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <Card className="border-2 shadow-sm">
+        <Card className="border-2 shadow-sm border-orange-100">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-bold uppercase">Plantões Ordinários</CardTitle>
+            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Ordinários</CardTitle>
             <UserCheck className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-orange-600">{totalGeralOrdinCount}</div>
           </CardContent>
         </Card>
-        <Card className="border-2 shadow-sm">
+        <Card className="border-2 shadow-sm border-red-100">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-bold uppercase">Plantões Extras</CardTitle>
+            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Extras</CardTitle>
             <TrendingUp className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-red-600">{totalGeralExtraCount}</div>
           </CardContent>
         </Card>
-        <Card className="border-2 shadow-sm bg-slate-50 border-primary/20">
+        <Card className="border-2 shadow-sm bg-slate-50 border-blue-100">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-bold uppercase">Mais Produtivo</CardTitle>
+            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Destaque</CardTitle>
             <Trophy className="h-4 w-4 text-yellow-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-lg font-black text-slate-900 truncate" title={mostProductive?.nome}>
-              {mostProductive?.nome.toUpperCase() || "---"}
+            <div className="text-lg font-black text-slate-900 truncate uppercase">
+              {mostProductive ? mostProductive.nome : "---"}
             </div>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase">
-              {mostProductive ? `${mostProductive.total} Plantões Totais` : "Sem dados"}
+            <p className="text-[9px] font-bold text-muted-foreground uppercase">
+              {mostProductive ? `${mostProductive.total} Plantões Totais` : "Sem dados no mês"}
             </p>
           </CardContent>
         </Card>
       </div>
 
-      <Card className="border-2 overflow-hidden shadow-sm bg-white">
-        <div className="bg-slate-100 px-4 py-3 border-b-2 print:bg-slate-200">
-          <h3 className="text-xs font-black uppercase tracking-widest text-slate-700">Tabela de Produtividade e Custos por Colaborador</h3>
-        </div>
+      <div className="bg-white border-2 rounded-xl overflow-hidden shadow-sm">
         <Table>
           <TableHeader className="bg-slate-50">
-            <TableRow>
-              <TableHead className="font-bold uppercase text-[11px] text-slate-900">Colaborador</TableHead>
-              <TableHead className="font-bold uppercase text-[11px] text-slate-900">Cargo</TableHead>
-              <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900">Ordinários</TableHead>
-              <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900">Extras</TableHead>
-              <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900 bg-slate-50/50">Total Plantões</TableHead>
-              <TableHead className="text-center font-bold uppercase text-[11px] bg-blue-50 text-blue-900 print:bg-slate-100">Total Ordi</TableHead>
-              <TableHead className="text-center font-bold uppercase text-[11px] bg-red-50 text-red-900 print:bg-red-50">Total Ext</TableHead>
-              <TableHead className="text-center font-bold uppercase text-[11px] bg-slate-100 text-slate-900 print:bg-slate-200">Total (R$)</TableHead>
+            <TableRow className="border-b-2">
+              <TableHead className="font-black uppercase text-[10px] text-slate-900 h-10">Vigilante</TableHead>
+              <TableHead className="text-center font-black uppercase text-[10px] text-slate-900">Ord</TableHead>
+              <TableHead className="text-center font-black uppercase text-[10px] text-slate-900">Ext</TableHead>
+              <TableHead className="text-center font-black uppercase text-[10px] text-slate-900 bg-slate-100/50">Total</TableHead>
+              <TableHead className="text-right font-black uppercase text-[10px] text-blue-900 bg-blue-50/30">Total Ordi</TableHead>
+              <TableHead className="text-right font-black uppercase text-[10px] text-red-900 bg-red-50/30">Total Ext</TableHead>
+              <TableHead className="text-right font-black uppercase text-[10px] bg-slate-100 text-slate-900">Geral (R$)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {stats.map((item) => (
-              <TableRow key={item.id} className="hover:bg-muted/50 transition-colors border-b">
-                <TableCell className="font-bold text-slate-900">{item.nome}</TableCell>
-                <TableCell className="text-[10px] font-bold text-muted-foreground uppercase">{item.cargo}</TableCell>
+              <TableRow key={item.id} className="hover:bg-muted/30 transition-colors border-b">
+                <TableCell className="font-bold text-slate-900 py-3 uppercase text-[11px]">{item.nome}</TableCell>
                 <TableCell className="text-center font-black text-orange-600">{item.ordin}</TableCell>
                 <TableCell className="text-center font-black text-red-600">{item.extra}</TableCell>
-                <TableCell className="text-center font-black bg-slate-50/30">{item.total}</TableCell>
-                <TableCell className="text-center font-black bg-blue-50/30 text-blue-700">
+                <TableCell className="text-center font-black bg-slate-100/30">{item.total}</TableCell>
+                <TableCell className="text-right font-black text-blue-700">
                   {item.valorTotalOrdinario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                 </TableCell>
-                <TableCell className="text-center font-black bg-red-50/30 text-red-700">
+                <TableCell className="text-right font-black text-red-700">
                   {item.valorTotalExtra.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                 </TableCell>
-                <TableCell className="text-center font-black bg-slate-50 text-slate-900">
+                <TableCell className="text-right font-black bg-slate-50 text-slate-900">
                   {item.valorTotalGeralEmp.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
-          <TableFooter className="bg-slate-200 font-black border-t-2">
+          <TableFooter className="bg-slate-900 text-white font-black">
             <TableRow>
-              <TableCell colSpan={2} className="uppercase text-xs tracking-tighter">TOTAIS GERAIS DA UNIDADE</TableCell>
-              <TableCell className="text-center text-orange-700 text-lg">{totalGeralOrdinCount}</TableCell>
-              <TableCell className="text-center text-red-700 text-lg">{totalGeralExtraCount}</TableCell>
-              <TableCell className="text-center text-slate-900 text-lg">{totalGeralPlantõesCount}</TableCell>
-              <TableCell className="text-center text-blue-800">
+              <TableCell className="uppercase text-[10px]">Totais da Unidade</TableCell>
+              <TableCell className="text-center text-orange-400">{totalGeralOrdinCount}</TableCell>
+              <TableCell className="text-center text-red-400">{totalGeralExtraCount}</TableCell>
+              <TableCell className="text-center text-slate-300">{totalGeralPlantõesCount}</TableCell>
+              <TableCell className="text-right text-blue-300">
                 {totalGeralOrdinValor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
               </TableCell>
-              <TableCell className="text-center text-red-800">
+              <TableCell className="text-right text-red-300">
                 {totalGeralExtraValor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
               </TableCell>
-              <TableCell className="text-center bg-header-dark text-white">
+              <TableCell className="text-right text-green-400 text-lg">
                 {valorTotalGeral.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
               </TableCell>
             </TableRow>
           </TableFooter>
         </Table>
-      </Card>
+      </div>
 
       <AlertDialog open={isPrintDialogOpen} onOpenChange={setIsPrintDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Deseja imprimir o relatório?</AlertDialogTitle>
+            <AlertDialogTitle>Gerar PDF do Relatório?</AlertDialogTitle>
             <AlertDialogDescription>
-              O sistema irá preparar uma versão formatada com os indicadores de produtividade e valores a pagar.
+              Confirme a impressão do relatório de produtividade para o mês de {format(new Date(selectedMonth + '-02'), 'MMMM yyyy', { locale: ptBR })}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={handleConfirmPrint} className="bg-header-dark hover:bg-slate-800">
-              Confirmar Impressão
+              Confirmar
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -246,34 +249,14 @@ export default function ReportsPage() {
 
       <style jsx global>{`
         @media print {
-          header, 
-          aside, 
-          .print-hidden, 
-          [data-sidebar="trigger"], 
-          [data-sidebar="sidebar"],
-          .sidebar-trigger,
-          nav {
+          header, aside, .print-hidden, [data-sidebar="trigger"], [data-sidebar="sidebar"], .sidebar-trigger, nav {
             display: none !important;
           }
-          main {
-            padding: 0 !important;
-            margin: 0 !important;
-          }
-          .bg-background, body {
-            background: white !important;
-          }
-          .border-2 {
-            border-width: 1px !important;
-          }
-          .shadow-sm, .shadow-lg {
-            box-shadow: none !important;
-          }
-          .max-w-6xl {
-            max-width: 100% !important;
-          }
-          .bg-blue-50\/30, .bg-red-50\/30, .bg-slate-50\/30 {
-            background-color: transparent !important;
-          }
+          main { padding: 0 !important; margin: 0 !important; }
+          .bg-background, body { background: white !important; }
+          .border-2 { border-width: 1px !important; }
+          .shadow-sm { box-shadow: none !important; }
+          .bg-slate-900 { background-color: #111827 !important; color: white !important; -webkit-print-color-adjust: exact; }
         }
       `}</style>
     </div>
