@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -129,8 +128,10 @@ export default function DailyLaunchPage() {
     const dateFormatted = format(displayDate, "dd/MM/yyyy", { locale: ptBR });
     const weekDay = format(displayDate, "EEEE", { locale: ptBR }).toUpperCase();
 
-    let message = `*ESCALA DIÁRIA ${dateFormatted} (${weekDay})*\n`;
-    message += `Supervisor: _${supervisorName || "Não informado"}_\n\n`;
+    let message = `*📋 ESCALA DIÁRIA - ${dateFormatted}*\n`;
+    message += `*(${weekDay})*\n\n`;
+    message += `👤 *Supervisor:* _${supervisorName || "Não informado"}_\n`;
+    message += `───────────────────\n\n`;
 
     const sortedPostos = [...postos].sort((a, b) => a.nome.localeCompare(b.nome));
 
@@ -138,13 +139,16 @@ export default function DailyLaunchPage() {
       const dayEntry = dayEntries.find(e => e.postoId === posto.id && e.periodo === 'DIA');
       const nightEntry = dayEntries.find(e => e.postoId === posto.id && e.periodo === 'NOITE');
 
-      const dayEmp = employees.find(e => e.id === dayEntry?.funcionarioId)?.nome || "VAGO / ?";
-      const nightEmp = employees.find(e => e.id === nightEntry?.funcionarioId)?.nome || "VAGO / ?";
+      const dayEmp = employees.find(e => e.id === dayEntry?.funcionarioId)?.nome || "_VAGO_";
+      const nightEmp = employees.find(e => e.id === nightEntry?.funcionarioId)?.nome || "_VAGO_";
 
-      message += `*${posto.nome.toUpperCase()}*\n`;
-      message += `☀️ DIA: ${dayEmp}${dayEntry?.tipoTurnoId === 'EXTRA' ? ' (EXTRA)' : ''}\n`;
-      message += `🌙 NOITE: ${nightEmp}${nightEntry?.tipoTurnoId === 'EXTRA' ? ' (EXTRA)' : ''}\n\n`;
+      message += `📍 *${posto.nome.toUpperCase()}*\n`;
+      message += `☀️ *DIA:* ${dayEmp}${dayEntry?.tipoTurnoId === 'EXTRA' ? ' *(EXTRA)*' : ''}\n`;
+      message += `🌚 *NOITE:* ${nightEmp}${nightEntry?.tipoTurnoId === 'EXTRA' ? ' *(EXTRA)*' : ''}\n\n`;
     });
+
+    message += `───────────────────\n`;
+    message += `_Gerado via Gestão Operacional_`;
 
     const encodedMessage = encodeURIComponent(message);
     window.open(`https://wa.me/?text=${encodedMessage}`, '_blank');
