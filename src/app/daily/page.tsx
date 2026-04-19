@@ -4,12 +4,11 @@
 import React, { useState, useEffect } from 'react';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Pin, Sun, Moon, Printer, Trash2, Database, UserCheck } from "lucide-react";
+import { Loader2, Pin, Sun, Moon, Printer, Database, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
@@ -46,19 +45,35 @@ export default function DailyLaunchPage() {
       return;
     }
 
+    // VALIDAÇÃO: Impedir o mesmo funcionário em postos diferentes no mesmo dia
+    const conflito = dayEntries?.find(e => 
+      e.funcionarioId === employeeId && 
+      e.postoId !== postoId
+    );
+
+    if (conflito) {
+      const nomePostoConflito = postos?.find(p => p.id === conflito.postoId)?.nome || "outro posto";
+      toast({
+        variant: "destructive",
+        title: "Conflito de Escala",
+        description: `${employees?.find(e => e.id === employeeId)?.nome} já está escalado no posto ${nomePostoConflito.toUpperCase()} hoje.`,
+      });
+      return;
+    }
+
     setDoc(docRef, {
       id: docId,
       postoId: postoId,
       data: selectedDate,
       funcionarioId: employeeId,
-      tipoTurnoId: periodo === 'DIA' ? 'ORDIN' : 'EXTRA', // Mapeamento simplificado para exemplo
+      tipoTurnoId: periodo === 'DIA' ? 'ORDIN' : 'EXTRA',
       periodo: periodo,
       updatedAt: new Date().toISOString()
     });
     
     toast({
       title: "Escala Atualizada",
-      description: `Funcionário alocado no posto para o período ${periodo}`,
+      description: `Lançamento realizado com sucesso.`,
     });
   };
 
@@ -156,9 +171,14 @@ export default function DailyLaunchPage() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="NONE">Vago / ?</SelectItem>
-                          {sortedEmployees.map(emp => (
-                            <SelectItem key={emp.id} value={emp.id}>{emp.nome}</SelectItem>
-                          ))}
+                          {sortedEmployees.map(emp => {
+                            const jaEscaladoEmOutro = dayEntries?.find(e => e.funcionarioId === emp.id && e.postoId !== posto.id);
+                            return (
+                              <SelectItem key={emp.id} value={emp.id} disabled={!!jaEscaladoEmOutro}>
+                                {emp.nome} {jaEscaladoEmOutro ? `(Escalado em ${postos?.find(p => p.id === jaEscaladoEmOutro.postoId)?.nome})` : ''}
+                              </SelectItem>
+                            );
+                          })}
                         </SelectContent>
                       </Select>
                     </div>
@@ -180,9 +200,14 @@ export default function DailyLaunchPage() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="NONE">Vago / ?</SelectItem>
-                          {sortedEmployees.map(emp => (
-                            <SelectItem key={emp.id} value={emp.id}>{emp.nome}</SelectItem>
-                          ))}
+                          {sortedEmployees.map(emp => {
+                            const jaEscaladoEmOutro = dayEntries?.find(e => e.funcionarioId === emp.id && e.postoId !== posto.id);
+                            return (
+                              <SelectItem key={emp.id} value={emp.id} disabled={!!jaEscaladoEmOutro}>
+                                {emp.nome} {jaEscaladoEmOutro ? `(Escalado em ${postos?.find(p => p.id === jaEscaladoEmOutro.postoId)?.nome})` : ''}
+                              </SelectItem>
+                            );
+                          })}
                         </SelectContent>
                       </Select>
                     </div>
@@ -223,4 +248,3 @@ export default function DailyLaunchPage() {
     </div>
   );
 }
-
