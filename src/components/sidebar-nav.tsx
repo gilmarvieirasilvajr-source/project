@@ -4,14 +4,9 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { 
-  Users, 
-  Calendar, 
   LayoutDashboard, 
-  FileBarChart, 
-  FolderOpen,
   LogOut,
-  Grid,
-  ClipboardList
+  Grid
 } from "lucide-react"
 
 import {
@@ -26,12 +21,7 @@ import {
 } from "@/components/ui/sidebar"
 
 const menuItems = [
-  { icon: LayoutDashboard, label: "Painel Geral", href: "/" },
-  { icon: ClipboardList, label: "Lançamento Diário", href: "/daily" },
-  { icon: Calendar, label: "Escala Mensal", href: "/monthly" },
-  { icon: Users, label: "Funcionários", href: "/employees" },
-  { icon: FileBarChart, label: "Relatórios", href: "/reports" },
-  { icon: FolderOpen, label: "Arquivos", href: "/archives" },
+  { icon: LayoutDashboard, label: "Início", href: "/" },
 ]
 
 export function SidebarNav() {
@@ -41,12 +31,12 @@ export function SidebarNav() {
     <Sidebar>
       <SidebarHeader className="p-4">
         <div className="flex items-center gap-3 px-2 py-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1e293b] text-white">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Grid className="h-6 w-6" />
           </div>
           <div className="flex flex-col">
-            <span className="text-lg font-bold leading-none tracking-tight">Escalas</span>
-            <span className="text-xs text-muted-foreground font-medium">Gestão Mensal</span>
+            <span className="text-lg font-bold leading-none tracking-tight">Studio</span>
+            <span className="text-xs text-muted-foreground font-medium">Novo Projeto</span>
           </div>
         </div>
       </SidebarHeader>
@@ -58,12 +48,7 @@ export function SidebarNav() {
               <SidebarMenuButton 
                 asChild 
                 isActive={pathname === item.href}
-                tooltip={item.label}
-                className={`py-6 px-4 rounded-xl transition-all duration-200 ${
-                  pathname === item.href 
-                    ? "bg-[#1e293b] text-white hover:bg-[#1e293b] hover:text-white" 
-                    : "text-muted-foreground hover:bg-muted"
-                }`}
+                className="py-6 px-4 rounded-xl"
               >
                 <Link href={item.href} className="flex items-center gap-3">
                   <item.icon className="h-5 w-5" />

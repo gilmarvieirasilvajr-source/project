@@ -1,3 +1,4 @@
+
 'use client';
 
 import './globals.css';
@@ -5,16 +6,13 @@ import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/s
 import { SidebarNav } from "@/components/sidebar-nav";
 import { Toaster } from "@/components/ui/toaster";
 import { FirebaseClientProvider } from "@/firebase/client-provider";
-import { useUser, useAuth, useFirestore, initiateAnonymousSignIn, setDocumentNonBlocking } from "@/firebase";
-import { useEffect, useState } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { useUser, useAuth, initiateAnonymousSignIn } from "@/firebase";
+import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 
 function AuthBarrier({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
-  const db = useFirestore();
-  const [isAuthorizing, setIsAuthorizing] = useState(true);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -22,37 +20,11 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
     }
   }, [user, isUserLoading, auth]);
 
-  useEffect(() => {
-    async function ensureSupervisorRole() {
-      if (user) {
-        const roleRef = doc(db, "roles_supervisor", user.uid);
-        const roleSnap = await getDoc(roleRef);
-        
-        if (!roleSnap.exists()) {
-          // Registra o usuário atual como supervisor para o protótipo
-          setDocumentNonBlocking(roleRef, {
-            id: user.uid,
-            email: user.email || "anonimo@sistema.com",
-            role: "supervisor"
-          }, { merge: true });
-        }
-        setIsAuthorizing(false);
-      }
-    }
-    
-    if (user) {
-      ensureSupervisorRole();
-    } else if (!isUserLoading) {
-      // Se não há usuário e parou de carregar, o efeito de login anônimo vai disparar
-      setIsAuthorizing(true);
-    }
-  }, [user, db, isUserLoading]);
-
-  if (isUserLoading || (user && isAuthorizing)) {
+  if (isUserLoading) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm font-medium text-muted-foreground">Autenticando supervisor...</p>
+        <p className="text-sm font-medium text-muted-foreground">Carregando...</p>
       </div>
     );
   }
@@ -80,7 +52,7 @@ export default function RootLayout({
               <SidebarInset>
                 <header className="flex h-14 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
                   <SidebarTrigger />
-                  <div className="flex-1 font-semibold text-lg">Gerenciador de Escalas</div>
+                  <div className="flex-1 font-semibold text-lg">Nova Aplicação</div>
                 </header>
                 <main className="p-4 md:p-6 lg:p-8 flex-1">
                   {children}
