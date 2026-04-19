@@ -1,8 +1,9 @@
+
 'use client';
 
 import React, { useState } from 'react';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, writeBatch, deleteDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, writeBatch, deleteDoc, setDoc } from 'firebase/firestore';
 import { INITIAL_EMPLOYEES_DATA } from '@/lib/mock-data';
 import { 
   Table, 
@@ -31,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Users, UserPlus, Pencil, Trash2, Loader2, Search, Database } from "lucide-react";
+import { Users, UserPlus, Pencil, Trash2, Loader2, Search, Database, UserCheck } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 export default function EmployeesPage() {
@@ -60,21 +61,17 @@ export default function EmployeesPage() {
     const id = name.toLowerCase().replace(/\s/g, '_') + '_' + Date.now();
     const docRef = doc(db, 'funcionarios', id);
 
-    try {
-      await updateDoc(docRef, {
-        id,
-        nome: name,
-        cargo: role,
-        dataAdmissao: new Date().toISOString().split('T')[0]
-      });
-      
-      toast({ title: "Sucesso", description: "Funcionário cadastrado com sucesso." });
-      setIsAddDialogOpen(false);
-      setName('');
-      setRole('VIGILANTE');
-    } catch (error) {
-      toast({ variant: "destructive", title: "Erro", description: "Não foi possível cadastrar." });
-    }
+    setDoc(docRef, {
+      id,
+      nome: name,
+      cargo: role,
+      dataAdmissao: new Date().toISOString().split('T')[0]
+    });
+    
+    toast({ title: "Sucesso", description: "Funcionário cadastrado com sucesso." });
+    setIsAddDialogOpen(false);
+    setName('');
+    setRole('VIGILANTE');
   };
 
   const handleUpdateEmployee = async (e: React.FormEvent) => {
@@ -83,28 +80,21 @@ export default function EmployeesPage() {
 
     const docRef = doc(db, 'funcionarios', selectedEmployee.id);
 
-    try {
-      await updateDoc(docRef, {
-        nome: name,
-        cargo: role
-      });
-      
-      toast({ title: "Sucesso", description: "Dados atualizados." });
-      setIsEditDialogOpen(false);
-    } catch (error) {
-      toast({ variant: "destructive", title: "Erro", description: "Não foi possível atualizar." });
-    }
+    setDoc(docRef, {
+      ...selectedEmployee,
+      nome: name,
+      cargo: role
+    }, { merge: true });
+    
+    toast({ title: "Sucesso", description: "Dados atualizados." });
+    setIsEditDialogOpen(false);
   };
 
   const handleDeleteEmployee = async (id: string) => {
     if (!confirm("Deseja realmente excluir este funcionário?")) return;
 
-    try {
-      await deleteDoc(doc(db, 'funcionarios', id));
-      toast({ title: "Excluído", description: "Funcionário removido." });
-    } catch (error) {
-      toast({ variant: "destructive", title: "Erro", description: "Erro ao excluir." });
-    }
+    deleteDoc(doc(db, 'funcionarios', id));
+    toast({ title: "Excluído", description: "Funcionário removido." });
   };
 
   const loadDefaultEmployees = async () => {
@@ -126,7 +116,7 @@ export default function EmployeesPage() {
       });
 
       await batch.commit();
-      toast({ title: "Atualização Concluída", description: "Todos os funcionários foram cadastrados como VIGILANTES." });
+      toast({ title: "Atualização Concluída", description: "Todos os funcionários foram cadastrados." });
     } catch (error) {
       toast({ variant: "destructive", title: "Erro", description: "Erro ao realizar carga em massa." });
     } finally {
@@ -155,9 +145,9 @@ export default function EmployeesPage() {
         <div>
           <h1 className="text-3xl font-bold text-header-dark flex items-center gap-2">
             <Users className="h-8 w-8" />
-            Funcionários
+            Funcionários ({employees?.length || 0})
           </h1>
-          <p className="text-muted-foreground">Gestão da equipe de vigilância</p>
+          <p className="text-muted-foreground">Gestão da equipe de vigilância patrimonial</p>
         </div>
 
         <div className="flex gap-2">
@@ -187,7 +177,7 @@ export default function EmployeesPage() {
                   <Label htmlFor="name">Nome Completo</Label>
                   <Input 
                     id="name" 
-                    placeholder="Nome do funcionário" 
+                    placeholder="Ex: Adriano Bomb" 
                     value={name} 
                     onChange={(e) => setName(e.target.value)} 
                     required
@@ -215,13 +205,13 @@ export default function EmployeesPage() {
         </div>
       </div>
 
-      <Card>
-        <CardHeader className="pb-3 border-b">
+      <Card className="border-2 shadow-sm">
+        <CardHeader className="pb-3 border-b bg-muted/20">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input 
-              placeholder="Buscar por nome..." 
-              className="pl-10 max-w-md"
+              placeholder="Buscar funcionário por nome ou função..." 
+              className="pl-10 max-w-md border-2"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -231,25 +221,30 @@ export default function EmployeesPage() {
           <Table>
             <TableHeader className="bg-muted/50">
               <TableRow>
-                <TableHead className="font-bold">Nome</TableHead>
-                <TableHead className="font-bold">Função</TableHead>
-                <TableHead className="text-right font-bold">Ações</TableHead>
+                <TableHead className="font-bold text-header-dark uppercase text-[10px] tracking-wider">Nome do Colaborador</TableHead>
+                <TableHead className="font-bold text-header-dark uppercase text-[10px] tracking-wider">Cargo / Função</TableHead>
+                <TableHead className="text-right font-bold text-header-dark uppercase text-[10px] tracking-wider">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredEmployees?.map((emp) => (
                 <TableRow key={emp.id} className="hover:bg-muted/20">
-                  <TableCell className="font-medium">{emp.nome}</TableCell>
+                  <TableCell className="font-medium flex items-center gap-2">
+                    <UserCheck className="h-4 w-4 text-muted-foreground" />
+                    {emp.nome}
+                  </TableCell>
                   <TableCell>
-                    <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-700/10">
+                    <span className={`inline-flex items-center rounded-md px-2 py-1 text-[10px] font-bold ring-1 ring-inset ${
+                      emp.cargo === 'SUPERVISOR' ? 'bg-purple-50 text-purple-700 ring-purple-700/10' : 'bg-blue-50 text-blue-700 ring-blue-700/10'
+                    }`}>
                       {emp.cargo}
                     </span>
                   </TableCell>
                   <TableCell className="text-right space-x-2">
-                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(emp)}>
+                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(emp)} className="hover:bg-blue-50">
                       <Pencil className="h-4 w-4 text-blue-600" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEmployee(emp.id)}>
+                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEmployee(emp.id)} className="hover:bg-red-50">
                       <Trash2 className="h-4 w-4 text-red-600" />
                     </Button>
                   </TableCell>
@@ -257,8 +252,8 @@ export default function EmployeesPage() {
               ))}
               {filteredEmployees?.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-center py-10 text-muted-foreground">
-                    Nenhum funcionário na base.
+                  <TableCell colSpan={3} className="text-center py-20 text-muted-foreground italic">
+                    Nenhum funcionário encontrado. Clique em "Carregar Lista" para importar a equipe.
                   </TableCell>
                 </TableRow>
               )}
