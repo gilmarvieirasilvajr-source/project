@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -27,7 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, DollarSign, ListChecks } from "lucide-react";
+import { Loader2, BarChart3, TrendingUp, UserCheck, Printer } from "lucide-react";
 
 export default function ReportsPage() {
   const db = useFirestore();
@@ -131,7 +130,7 @@ export default function ReportsPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2">
         <Card className="border-2 shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-bold uppercase">Plantões Ordinários</CardTitle>
@@ -148,26 +147,6 @@ export default function ReportsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-red-600">{totalGeralExtraCount}</div>
-          </CardContent>
-        </Card>
-        <Card className="border-2 bg-blue-50/30 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-bold uppercase">Total Devido (R$)</CardTitle>
-            <DollarSign className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-black text-blue-700">
-              {valorTotalGeral.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-2 bg-slate-50 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-bold uppercase">Volume Total</CardTitle>
-            <ListChecks className="h-4 w-4 text-slate-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-black text-slate-900">{totalGeralPlantõesCount}</div>
           </CardContent>
         </Card>
       </div>
