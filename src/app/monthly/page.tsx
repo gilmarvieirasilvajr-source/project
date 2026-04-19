@@ -1,12 +1,9 @@
-
 'use client';
 
 import React, { useMemo, useState } from 'react';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { INITIAL_EMPLOYEES_DATA } from '@/lib/mock-data';
-import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Loader2, Printer, Database } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -134,116 +131,79 @@ export default function MonthlySchedule() {
         </div>
       </div>
 
-      <div className="flex flex-col xl:flex-row gap-6">
-        <div className="flex-1 overflow-x-auto border rounded-lg shadow-sm bg-white print:border-none">
-          <table className="w-full text-[9px] border-collapse">
-            <thead className="bg-header-dark text-white sticky top-0 z-10">
-              <tr>
-                <th className="border p-1 min-w-[140px] text-left uppercase" rowSpan={2}>Funcionário / Cargo</th>
-                {DAYS.map(day => (
-                  <th key={day} className="border p-1 min-w-[28px] text-center font-normal">
-                    {WEEKDAYS[(day - 1 + 0) % 7]}
-                  </th>
-                ))}
-                <th className="border p-1 min-w-[40px]" rowSpan={2}>TOT</th>
-              </tr>
-              <tr>
-                {DAYS.map(day => (
-                  <th key={day} className="border p-1 text-center font-bold">{day}</th>
-                ))}
-              </tr>
-            </thead>
-            <TableBody>
-              {(employees || []).sort((a,b) => a.nome.localeCompare(b.nome)).map((emp) => {
-                const rowEntries = DAYS.map(d => getEntry(emp.id, d));
-                const totalPlantões = rowEntries.filter(e => e?.tipoTurnoId === 'ORDIN' || e?.tipoTurnoId === 'EXTRA').length;
+      <div className="overflow-x-auto border-2 rounded-lg shadow-sm bg-white print:border-none">
+        <table className="w-full text-[9px] border-collapse">
+          <thead className="bg-header-dark text-white sticky top-0 z-10">
+            <tr>
+              <th className="border p-1 min-w-[140px] text-left uppercase" rowSpan={2}>Funcionário / Cargo</th>
+              {DAYS.map(day => (
+                <th key={day} className="border p-1 min-w-[28px] text-center font-normal">
+                  {WEEKDAYS[(day - 1 + 0) % 7]}
+                </th>
+              ))}
+              <th className="border p-1 min-w-[40px]" rowSpan={2}>TOT</th>
+            </tr>
+            <tr>
+              {DAYS.map(day => (
+                <th key={day} className="border p-1 text-center font-bold">{day}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(employees || []).sort((a,b) => a.nome.localeCompare(b.nome)).map((emp) => {
+              const rowEntries = DAYS.map(d => getEntry(emp.id, d));
+              const totalPlantões = rowEntries.filter(e => e?.tipoTurnoId === 'ORDIN' || e?.tipoTurnoId === 'EXTRA').length;
 
-                return (
-                  <React.Fragment key={emp.id}>
-                    <tr className="hover:bg-muted/30">
-                      <td className="border p-1 font-bold bg-muted/10 leading-tight">
-                        {emp.nome} <br />
-                        <span className="text-[8px] font-normal text-muted-foreground uppercase">{emp.cargo}</span>
-                      </td>
-                      {DAYS.map(day => {
-                        const entry = getEntry(emp.id, day);
-                        const isMain = entry?.tipoTurnoId === 'ORDIN' || entry?.tipoTurnoId === 'FOLGA';
-                        return (
-                          <td
-                            key={day}
-                            className={cn(
-                              "border p-0 text-center cursor-pointer transition-colors h-7 select-none",
-                              entry?.tipoTurnoId === 'ORDIN' && "bg-shift-ordin text-white font-bold",
-                              entry?.tipoTurnoId === 'FOLGA' && "bg-shift-folga text-white font-bold"
-                            )}
-                            onClick={() => handleCellClick(emp.id, day, entry?.tipoTurnoId)}
-                          >
-                            {isMain ? (entry.tipoTurnoId === 'ORDIN' ? 'ORDIN' : 'FOLGA') : ''}
-                          </td>
-                        );
-                      })}
-                      <td className="border p-1 text-center font-bold bg-muted/20" rowSpan={2}>{totalPlantões}</td>
-                    </tr>
-                    <tr className="bg-muted/5 hover:bg-muted/30">
-                      <td className="border p-1 text-[7px] italic text-muted-foreground px-2">{emp.nome} (EXT)</td>
-                      {DAYS.map(day => {
-                        const entry = getEntry(emp.id, day);
-                        const isExtra = entry?.tipoTurnoId === 'EXTRA';
-                        return (
-                          <td
-                            key={day}
-                            className={cn(
-                              "border p-0 text-center cursor-pointer transition-colors h-4 select-none text-[7px]",
-                              isExtra && "bg-shift-extra text-white font-bold"
-                            )}
-                            onClick={() => handleCellClick(emp.id, day, entry?.tipoTurnoId)}
-                          >
-                            {isExtra ? 'EXTRA' : ''}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  </React.Fragment>
-                );
-              })}
-            </TableBody>
-          </table>
-        </div>
-
-        <div className="w-full xl:w-72 space-y-4 print:hidden">
-          <Card className="p-4 border-2">
-            <h3 className="text-center font-bold text-xs bg-yellow-100 py-2 border-b mb-3 rounded-t uppercase tracking-widest">
-              RELATÓRIO DE PRODUTIVIDADE
-            </h3>
-            <div className="max-h-[600px] overflow-y-auto">
-              <Table className="text-[9px]">
-                <TableHeader className="bg-muted/50 sticky top-0">
-                  <TableRow>
-                    <TableHead className="p-1 h-8">Colaborador</TableHead>
-                    <TableHead className="p-1 h-8 text-center">ORD</TableHead>
-                    <TableHead className="p-1 h-8 text-center">EXT</TableHead>
-                    <TableHead className="p-1 h-8 text-center">TOT</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(employees || []).sort((a,b) => a.nome.localeCompare(b.nome)).map(emp => {
-                    const empEntries = (entries || []).filter(e => e.funcionarioId === emp.id);
-                    const ordin = empEntries.filter(e => e.tipoTurnoId === 'ORDIN').length;
-                    const extra = empEntries.filter(e => e.tipoTurnoId === 'EXTRA').length;
-                    return (
-                      <TableRow key={emp.id} className="h-6">
-                        <TableCell className="p-1 font-medium">{emp.nome}</TableCell>
-                        <TableCell className="p-1 text-center font-bold text-orange-600">{ordin}</TableCell>
-                        <TableCell className="p-1 text-center font-bold text-red-600">{extra}</TableCell>
-                        <TableCell className="p-1 text-center font-black bg-muted/20">{ordin + extra}</TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          </Card>
-        </div>
+              return (
+                <React.Fragment key={emp.id}>
+                  <tr className="hover:bg-muted/30">
+                    <td className="border p-1 font-bold bg-muted/10 leading-tight">
+                      {emp.nome} <br />
+                      <span className="text-[8px] font-normal text-muted-foreground uppercase">{emp.cargo}</span>
+                    </td>
+                    {DAYS.map(day => {
+                      const entry = getEntry(emp.id, day);
+                      const isMain = entry?.tipoTurnoId === 'ORDIN' || entry?.tipoTurnoId === 'FOLGA';
+                      return (
+                        <td
+                          key={day}
+                          className={cn(
+                            "border p-0 text-center cursor-pointer transition-colors h-7 select-none",
+                            entry?.tipoTurnoId === 'ORDIN' && "bg-shift-ordin text-white font-bold",
+                            entry?.tipoTurnoId === 'FOLGA' && "bg-shift-folga text-white font-bold"
+                          )}
+                          onClick={() => handleCellClick(emp.id, day, entry?.tipoTurnoId)}
+                        >
+                          {isMain ? (entry.tipoTurnoId === 'ORDIN' ? 'ORDIN' : 'FOLGA') : ''}
+                        </td>
+                      );
+                    })}
+                    <td className="border p-1 text-center font-bold bg-muted/20" rowSpan={2}>{totalPlantões}</td>
+                  </tr>
+                  <tr className="bg-muted/5 hover:bg-muted/30">
+                    <td className="border p-1 text-[7px] italic text-muted-foreground px-2">{emp.nome} (EXT)</td>
+                    {DAYS.map(day => {
+                      const entry = getEntry(emp.id, day);
+                      const isExtra = entry?.tipoTurnoId === 'EXTRA';
+                      return (
+                        <td
+                          key={day}
+                          className={cn(
+                            "border p-0 text-center cursor-pointer transition-colors h-4 select-none text-[7px]",
+                            isExtra && "bg-shift-extra text-white font-bold"
+                          )}
+                          onClick={() => handleCellClick(emp.id, day, entry?.tipoTurnoId)}
+                        >
+                          {isExtra ? 'EXTRA' : ''}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </React.Fragment>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </div>
   );
