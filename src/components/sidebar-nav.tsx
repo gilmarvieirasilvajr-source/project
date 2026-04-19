@@ -7,7 +7,8 @@ import {
   Users,
   BarChart3,
   Folder,
-  LayoutGrid
+  LayoutGrid,
+  Globe
 } from "lucide-react"
 
 import {
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/sidebar"
 
 const menuItems = [
+  { icon: Globe, label: "Portal Web", href: "/daily" },
   { icon: CalendarDays, label: "Escala", href: "/monthly" },
   { icon: Users, label: "Funcionários", href: "/employees" },
   { icon: BarChart3, label: "Relatórios", href: "/reports" },
