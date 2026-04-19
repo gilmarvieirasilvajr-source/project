@@ -3,6 +3,7 @@ import './globals.css';
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { SidebarNav } from "@/components/sidebar-nav";
 import { Toaster } from "@/components/ui/toaster";
+import { FirebaseClientProvider } from "@/firebase/client-provider";
 
 export const metadata: Metadata = {
   title: 'Gerenciador de Escalas e Turnos',
@@ -22,19 +23,21 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased bg-background">
-        <SidebarProvider>
-          <SidebarNav />
-          <SidebarInset>
-            <header className="flex h-14 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-              <SidebarTrigger />
-              <div className="flex-1 font-semibold text-lg">Gerenciador de Escalas</div>
-            </header>
-            <main className="p-4 md:p-6 lg:p-8 flex-1">
-              {children}
-            </main>
-          </SidebarInset>
-        </SidebarProvider>
-        <Toaster />
+        <FirebaseClientProvider>
+          <SidebarProvider>
+            <SidebarNav />
+            <SidebarInset>
+              <header className="flex h-14 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+                <SidebarTrigger />
+                <div className="flex-1 font-semibold text-lg">Gerenciador de Escalas</div>
+              </header>
+              <main className="p-4 md:p-6 lg:p-8 flex-1">
+                {children}
+              </main>
+            </SidebarInset>
+          </SidebarProvider>
+          <Toaster />
+        </FirebaseClientProvider>
       </body>
     </html>
   );
