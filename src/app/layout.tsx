@@ -34,20 +34,26 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   const isProtectedPath = pathname === '/daily';
   const isLoginPage = pathname === '/login';
 
+  // Garante login anônimo para acesso às tabelas
   useEffect(() => {
     if (mounted && !isUserLoading && !user && !isLoginPage) {
       initiateAnonymousSignIn(auth);
     }
   }, [user, isUserLoading, auth, isLoginPage, mounted]);
 
+  // Redireciona para login se tentar acessar rota protegida sem ser supervisor
   useEffect(() => {
     if (mounted && !isUserLoading && !loadingRole && user && isProtectedPath && !supervisorRole) {
       router.push('/login');
     }
   }, [user, isUserLoading, loadingRole, supervisorRole, isProtectedPath, router, mounted]);
 
-  // Se estiver carregando uma rota protegida após a montagem, exibe o loader
-  if (mounted && isProtectedPath && (isUserLoading || loadingRole)) {
+  // Estrutura estável para evitar erro de hidratação
+  if (!mounted) {
+    return <div className="min-h-screen bg-white" />;
+  }
+
+  if (isProtectedPath && (isUserLoading || loadingRole)) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-white">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -56,8 +62,6 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Sempre retorna os filhos para manter a consistência estrutural durante a hidratação.
-  // Componentes internos (como SidebarNav) gerenciam seus próprios estados de carregamento.
   return <>{children}</>;
 }
 
@@ -73,15 +77,15 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
       </head>
-      <body className="font-body antialiased bg-white">
+      <body className="font-body antialiased bg-white text-slate-900">
         <FirebaseClientProvider>
           <AuthBarrier>
             <SidebarProvider>
               <SidebarNav />
               <SidebarInset>
-                <header className="flex h-14 items-center gap-4 border-b bg-white px-4 print:hidden">
+                <header className="flex h-14 items-center gap-4 border-b bg-white px-4 print:hidden sticky top-0 z-50">
                   <SidebarTrigger />
-                  <div className="flex-1 font-semibold text-lg text-header-dark uppercase tracking-tighter">
+                  <div className="flex-1 font-black text-lg text-header-dark uppercase tracking-tighter">
                     Gestão Operacional
                   </div>
                 </header>

@@ -3,10 +3,9 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Printer, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2, Printer, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -19,7 +18,6 @@ export default function MonthlySchedule() {
   const db = useFirestore();
   const [currentDate, setCurrentDate] = useState<Date | null>(null);
 
-  // Inicializa a data apenas no cliente para evitar erro de hidratação
   useEffect(() => {
     setCurrentDate(new Date());
   }, []);
@@ -84,7 +82,7 @@ export default function MonthlySchedule() {
 
   if (!currentDate || loadingEmployees || loadingEntries) {
     return (
-      <div className="flex h-[60vh] items-center justify-center">
+      <div className="flex h-[60vh] items-center justify-center bg-white">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
@@ -93,7 +91,7 @@ export default function MonthlySchedule() {
   const sortedEmployees = [...(employees || [])].sort((a, b) => a.nome.localeCompare(b.nome));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-[100vw] overflow-hidden bg-white">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 rounded-xl border shadow-sm print:hidden">
         <div className="flex items-center gap-4">
           <Button variant="outline" size="icon" onClick={() => setCurrentDate(subMonths(currentDate, 1))}>
@@ -122,41 +120,42 @@ export default function MonthlySchedule() {
               <span className="text-[10px] font-bold">EXT</span>
             </div>
           </div>
-          <Button variant="outline" size="sm" onClick={() => window.print()}>
+          <Button variant="outline" size="sm" onClick={() => window.print()} className="font-bold">
             <Printer className="h-4 w-4 mr-2" />
-            Imprimir PDF
+            PDF
           </Button>
         </div>
       </div>
 
       <div className="overflow-x-auto border rounded-lg bg-white shadow-md print:border-none print:shadow-none">
-        <table className="w-full text-[9px] border-collapse">
+        <table className="w-full text-[9px] border-collapse bg-white">
           <thead>
             <tr className="bg-header-dark text-white">
-              <th className="border p-2 text-left min-w-[140px] sticky left-0 bg-header-dark z-20">VIGILANTE</th>
+              <th className="border p-2 text-left min-w-[140px] sticky left-0 bg-header-dark z-20 uppercase font-black">VIGILANTE</th>
               {daysInMonth.map((day, i) => (
                 <th key={i} className={cn(
-                  "border p-1 min-w-[30px] text-center",
+                  "border p-1 min-w-[32px] text-center",
                   (getDay(day) === 0 || getDay(day) === 6) && "bg-slate-700"
                 )}>
-                  <span className="block text-[7px] font-normal opacity-80">{WEEKDAYS_SHORT[getDay(day)]}</span>
+                  <span className="block text-[7px] font-normal opacity-80 uppercase">{WEEKDAYS_SHORT[getDay(day)]}</span>
                   <span className="block font-bold">{format(day, 'dd')}</span>
                 </th>
               ))}
-              <th className="border p-2 min-w-[40px] text-center">TOTAL</th>
+              <th className="border p-2 min-w-[40px] text-center font-black">TOTAL</th>
             </tr>
           </thead>
           <tbody>
             {sortedEmployees.map((emp) => {
-              const empMonthEntries = entries?.filter(e => e.funcionarioId === emp.id && e.data.startsWith(format(currentDate, 'yyyy-MM'))) || [];
-              const totalPlantões = empMonthEntries.filter(e => e.tipoTurnoId === 'ORDIN' || e.tipoTurnoId === 'EXTRA').length;
+              const currentMonthStr = currentDate ? format(currentDate, 'yyyy-MM') : '';
+              const empMonthEntries = entries?.filter(e => e.funcionarioId === emp.id && e.data.startsWith(currentMonthStr)) || [];
+              const totalPlantoes = empMonthEntries.filter(e => e.tipoTurnoId === 'ORDIN' || e.tipoTurnoId === 'EXTRA').length;
 
               return (
                 <tr key={emp.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="border p-2 font-bold bg-white sticky left-0 z-10 border-r-2">
+                  <td className="border p-2 font-bold bg-white sticky left-0 z-10 border-r-2 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">
                     <div className="flex flex-col leading-tight">
-                      <span className="truncate uppercase">{emp.nome}</span>
-                      <span className="text-[7px] text-muted-foreground font-normal">{emp.cargo}</span>
+                      <span className="truncate uppercase text-slate-900">{emp.nome}</span>
+                      <span className="text-[7px] text-muted-foreground font-normal uppercase">{emp.cargo}</span>
                     </div>
                   </td>
                   {daysInMonth.map((day, i) => {
@@ -166,13 +165,13 @@ export default function MonthlySchedule() {
                     const isFolga = dayEntries.some(e => e.tipoTurnoId === 'FOLGA');
 
                     return (
-                      <td key={i} className="border p-0 relative h-10 group">
+                      <td key={i} className="border p-0 h-10 min-w-[32px]">
                         <div className="flex flex-col h-full">
                           <button 
                             onClick={() => handleCellClick(emp.id, day, 'ORDIN')}
                             className={cn(
-                              "flex-1 flex items-center justify-center font-black transition-colors",
-                              isOrdin ? "bg-shift-ordin text-white" : (isFolga ? "bg-shift-folga text-white" : "hover:bg-slate-100")
+                              "flex-1 flex items-center justify-center font-black transition-colors text-[10px]",
+                              isOrdin ? "bg-shift-ordin text-white" : (isFolga ? "bg-shift-folga text-white" : "hover:bg-slate-100 text-slate-300")
                             )}
                           >
                             {isOrdin ? 'O' : (isFolga ? 'F' : '')}
@@ -180,8 +179,8 @@ export default function MonthlySchedule() {
                           <button 
                             onClick={() => handleCellClick(emp.id, day, 'EXTRA')}
                             className={cn(
-                              "h-1/3 flex items-center justify-center text-[7px] font-black border-t",
-                              isExtra ? "bg-shift-extra text-white" : "hover:bg-slate-200"
+                              "h-[35%] flex items-center justify-center text-[7px] font-black border-t transition-colors",
+                              isExtra ? "bg-shift-extra text-white" : "hover:bg-slate-200 text-slate-200"
                             )}
                           >
                             {isExtra ? 'EXT' : ''}
@@ -190,8 +189,8 @@ export default function MonthlySchedule() {
                       </td>
                     );
                   })}
-                  <td className="border p-2 text-center font-black bg-slate-50 text-[11px]">
-                    {totalPlantões}
+                  <td className="border p-2 text-center font-black bg-slate-50 text-[11px] text-slate-900">
+                    {totalPlantoes}
                   </td>
                 </tr>
               );
@@ -208,8 +207,9 @@ export default function MonthlySchedule() {
           main { padding: 0 !important; margin: 0 !important; }
           .bg-white { border: none !important; box-shadow: none !important; }
           body { background: white !important; }
-          table { width: 100% !important; }
+          table { width: 100% !important; border-collapse: collapse !important; }
           th.sticky, td.sticky { position: static !important; }
+          .shadow-md, .shadow-sm { box-shadow: none !important; }
         }
       `}</style>
     </div>
