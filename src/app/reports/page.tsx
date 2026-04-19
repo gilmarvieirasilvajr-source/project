@@ -27,7 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, DollarSign } from "lucide-react";
+import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, DollarSign, ListChecks } from "lucide-react";
 
 export default function ReportsPage() {
   const db = useFirestore();
@@ -69,6 +69,7 @@ export default function ReportsPage() {
 
   const totalGeralOrdinCount = stats.reduce((acc, curr) => acc + curr.ordin, 0);
   const totalGeralExtraCount = stats.reduce((acc, curr) => acc + curr.extra, 0);
+  const totalGeralPlantõesCount = totalGeralOrdinCount + totalGeralExtraCount;
   const totalGeralOrdinValor = stats.reduce((acc, curr) => acc + curr.valorTotalOrdinario, 0);
   const totalGeralExtraValor = stats.reduce((acc, curr) => acc + curr.valorTotalExtra, 0);
   const valorTotalGeral = totalGeralOrdinValor + totalGeralExtraValor;
@@ -163,10 +164,10 @@ export default function ReportsPage() {
         <Card className="border-2 bg-slate-50 shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-bold uppercase">Volume Total</CardTitle>
-            <BarChart3 className="h-4 w-4 text-slate-600" />
+            <ListChecks className="h-4 w-4 text-slate-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-black text-slate-900">{totalGeralOrdinCount + totalGeralExtraCount}</div>
+            <div className="text-2xl font-black text-slate-900">{totalGeralPlantõesCount}</div>
           </CardContent>
         </Card>
       </div>
@@ -182,6 +183,7 @@ export default function ReportsPage() {
               <TableHead className="font-bold uppercase text-[11px] text-slate-900">Cargo</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900">Ordinários</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900">Extras</TableHead>
+              <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900 bg-slate-50/50">Total Plantões</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] bg-blue-50 text-blue-900 print:bg-slate-100">Total Ordi</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] bg-red-50 text-red-900 print:bg-red-50">Total Ext</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] bg-slate-100 text-slate-900 print:bg-slate-200">Total (R$)</TableHead>
@@ -194,6 +196,7 @@ export default function ReportsPage() {
                 <TableCell className="text-[10px] font-bold text-muted-foreground uppercase">{item.cargo}</TableCell>
                 <TableCell className="text-center font-black text-orange-600">{item.ordin}</TableCell>
                 <TableCell className="text-center font-black text-red-600">{item.extra}</TableCell>
+                <TableCell className="text-center font-black bg-slate-50/30">{item.total}</TableCell>
                 <TableCell className="text-center font-black bg-blue-50/30 text-blue-700">
                   {item.valorTotalOrdinario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                 </TableCell>
@@ -211,6 +214,7 @@ export default function ReportsPage() {
               <TableCell colSpan={2} className="uppercase text-xs tracking-tighter">TOTAIS GERAIS DA UNIDADE</TableCell>
               <TableCell className="text-center text-orange-700 text-lg">{totalGeralOrdinCount}</TableCell>
               <TableCell className="text-center text-red-700 text-lg">{totalGeralExtraCount}</TableCell>
+              <TableCell className="text-center text-slate-900 text-lg">{totalGeralPlantõesCount}</TableCell>
               <TableCell className="text-center text-blue-800">
                 {totalGeralOrdinValor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
               </TableCell>
@@ -269,7 +273,7 @@ export default function ReportsPage() {
           .max-w-6xl {
             max-width: 100% !important;
           }
-          .bg-blue-50\/30, .bg-red-50\/30 {
+          .bg-blue-50\/30, .bg-red-50\/30, .bg-slate-50\/30 {
             background-color: transparent !important;
           }
         }
