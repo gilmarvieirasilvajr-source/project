@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Pin, Sun, Moon, Printer, Database, ClipboardList, Share2 } from "lucide-react";
+import { Loader2, Pin, Printer, Database, ClipboardList } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
@@ -128,7 +128,7 @@ export default function DailyLaunchPage() {
     const dateFormatted = format(displayDate, "dd/MM/yyyy", { locale: ptBR });
     const weekDay = format(displayDate, "EEEE", { locale: ptBR }).toUpperCase();
 
-    // Mensagem otimizada para compatibilidade total (sem ícones complexos)
+    // Mensagem otimizada para compatibilidade total sem emoticons
     let message = `*ESCALA DIÁRIA - ${dateFormatted}*\n`;
     message += `*(${weekDay})*\n\n`;
     message += `*SUPERVISOR:* ${supervisorName || "Não informado"}\n`;
@@ -183,7 +183,7 @@ export default function DailyLaunchPage() {
         <div className="flex justify-between items-center">
           <h1 className="text-xl font-bold flex items-center gap-2 uppercase tracking-tighter text-header-dark">
             <ClipboardList className="h-6 w-6" />
-            Portal Web - Lançamentos
+            Lançamento Diário
           </h1>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleShareWhatsApp} className="bg-green-50 hover:bg-green-100 text-green-700 border-green-200">
@@ -200,11 +200,11 @@ export default function DailyLaunchPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label>Data da Escala</Label>
-            <Input 
+            <input 
               type="date" 
               value={selectedDate} 
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="font-bold border-2"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-bold border-2"
             />
           </div>
           <div className="space-y-2">
@@ -243,7 +243,7 @@ export default function DailyLaunchPage() {
                 
                 <div className="grid grid-cols-1 gap-2 pl-6">
                   <div className="flex items-center gap-3">
-                    <Sun className="h-4 w-4 text-orange-500" />
+                    <span className="text-[10px] font-bold text-slate-500 w-10">DIA:</span>
                     <div className="flex-1 max-w-[250px] print:hidden">
                       <Select 
                         value={dayEntry?.funcionarioId || 'NONE'} 
@@ -277,7 +277,7 @@ export default function DailyLaunchPage() {
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <Moon className="h-4 w-4 text-indigo-500" />
+                    <span className="text-[10px] font-bold text-slate-500 w-10">NOITE:</span>
                     <div className="flex-1 max-w-[250px] print:hidden">
                       <Select 
                         value={nightEntry?.funcionarioId || 'NONE'} 

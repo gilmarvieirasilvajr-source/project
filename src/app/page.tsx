@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { CalendarDays, ArrowRight, Users, ClipboardList, Globe } from "lucide-react"
+import { CalendarDays, ArrowRight, Users, ClipboardList, MapPin } from "lucide-react"
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 
@@ -29,8 +29,8 @@ export default function Home() {
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4 w-full mt-8">
         <Card className="group border-2 hover:border-[#111827] transition-all duration-300 shadow-lg">
           <CardHeader className="pb-2">
-            <Globe className="h-12 w-12 text-[#111827] mb-2" />
-            <CardTitle className="text-xl font-bold">Portal Web</CardTitle>
+            <ClipboardList className="h-12 w-12 text-[#111827] mb-2" />
+            <CardTitle className="text-xl font-bold">Lançamento Diário</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -65,16 +65,16 @@ export default function Home() {
 
         <Card className="group border-2 hover:border-green-500 transition-all duration-300 shadow-lg">
           <CardHeader className="pb-2">
-            <ClipboardList className="h-12 w-12 text-green-500 mb-2" />
-            <CardTitle className="text-xl font-bold">Lançamentos</CardTitle>
+            <MapPin className="h-12 w-12 text-green-500 mb-2" />
+            <CardTitle className="text-xl font-bold">Postos</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Portal do Supervisor para alimentação diária da base. Selecione o dia e atribua os postos.
+              Gerencie os postos de serviço e locais de atuação da equipe de segurança.
             </p>
             <Button asChild className="w-full bg-header-dark hover:bg-green-600 font-bold py-5">
-              <Link href="/daily" className="flex items-center justify-center gap-2">
-                Lançar Dados
+              <Link href="/posts" className="flex items-center justify-center gap-2">
+                Ver Postos
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
