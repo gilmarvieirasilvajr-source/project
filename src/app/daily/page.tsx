@@ -7,6 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { 
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Loader2, Pin, Printer, Database, ClipboardList } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -37,6 +47,7 @@ export default function DailyLaunchPage() {
   const db = useFirestore();
   const [selectedDate, setSelectedDate] = useState('');
   const [supervisorName, setSupervisorName] = useState('');
+  const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
 
   // Evitar erro de hidratação inicializando a data no cliente
   useEffect(() => {
@@ -155,6 +166,13 @@ export default function DailyLaunchPage() {
     window.open(`https://wa.me/?text=${encodedMessage}`, '_blank');
   };
 
+  const handleConfirmPrint = () => {
+    setIsPrintDialogOpen(false);
+    setTimeout(() => {
+      window.print();
+    }, 500);
+  };
+
   const bootstrapPostos = async () => {
     if (!db) return;
     const batch = writeBatch(db);
@@ -189,7 +207,7 @@ export default function DailyLaunchPage() {
             <Button variant="outline" size="sm" onClick={handleShareWhatsApp} className="bg-green-50 hover:bg-green-100 text-green-700 border-green-200">
               <WhatsAppIcon /> WhatsApp
             </Button>
-            <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Button variant="outline" size="sm" onClick={() => setIsPrintDialogOpen(true)}>
               <Printer className="h-4 w-4 mr-2" /> Imprimir
             </Button>
             <Button variant="ghost" size="sm" onClick={bootstrapPostos}>
@@ -322,9 +340,26 @@ export default function DailyLaunchPage() {
         )}
       </div>
 
+      <AlertDialog open={isPrintDialogOpen} onOpenChange={setIsPrintDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Deseja imprimir a escala?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A escala diária será preparada para impressão em papel.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmPrint} className="bg-header-dark hover:bg-slate-800">
+              Confirmar Impressão
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <style jsx global>{`
         @media print {
-          .sidebar-trigger, header, .print-hidden, [data-sidebar="trigger"], [data-sidebar="sidebar"] {
+          .sidebar-trigger, header, .print-hidden, [data-sidebar="trigger"], [data-sidebar="sidebar"], aside, nav {
             display: none !important;
           }
           main {

@@ -60,9 +60,10 @@ export default function ReportsPage() {
 
   const handleConfirmPrint = () => {
     setIsPrintDialogOpen(false);
+    // Pequeno atraso para garantir que o modal fechou completamente antes de chamar a impressão do sistema
     setTimeout(() => {
       window.print();
-    }, 300);
+    }, 500);
   };
 
   return (
