@@ -26,7 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, BarChart3, TrendingUp, UserCheck, Printer } from "lucide-react";
+import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, Trophy } from "lucide-react";
 
 export default function ReportsPage() {
   const db = useFirestore();
@@ -72,6 +72,11 @@ export default function ReportsPage() {
   const totalGeralOrdinValor = stats.reduce((acc, curr) => acc + curr.valorTotalOrdinario, 0);
   const totalGeralExtraValor = stats.reduce((acc, curr) => acc + curr.valorTotalExtra, 0);
   const valorTotalGeral = totalGeralOrdinValor + totalGeralExtraValor;
+
+  // Encontrar o funcionário mais produtivo
+  const mostProductive = stats.length > 0 
+    ? [...stats].sort((a, b) => b.total - a.total)[0] 
+    : null;
 
   const handleConfirmPrint = () => {
     setIsPrintDialogOpen(false);
@@ -130,7 +135,7 @@ export default function ReportsPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-3">
         <Card className="border-2 shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-bold uppercase">Plantões Ordinários</CardTitle>
@@ -147,6 +152,20 @@ export default function ReportsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-red-600">{totalGeralExtraCount}</div>
+          </CardContent>
+        </Card>
+        <Card className="border-2 shadow-sm bg-slate-50 border-primary/20">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-bold uppercase">Mais Produtivo</CardTitle>
+            <Trophy className="h-4 w-4 text-yellow-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-lg font-black text-slate-900 truncate" title={mostProductive?.nome}>
+              {mostProductive?.nome.toUpperCase() || "---"}
+            </div>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase">
+              {mostProductive ? `${mostProductive.total} Plantões Totais` : "Sem dados"}
+            </p>
           </CardContent>
         </Card>
       </div>
