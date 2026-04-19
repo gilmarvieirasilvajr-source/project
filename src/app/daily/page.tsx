@@ -17,7 +17,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Pin, Printer, Database, ClipboardList } from "lucide-react";
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogTrigger,
+  DialogFooter
+} from "@/components/ui/dialog";
+import { Loader2, Pin, Printer, Database, ClipboardList, Plus, MapPin } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
@@ -48,6 +56,12 @@ export default function DailyLaunchPage() {
   const [selectedDate, setSelectedDate] = useState('');
   const [supervisorName, setSupervisorName] = useState('');
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
+  
+  // Estados para novo posto
+  const [isAddPostDialogOpen, setIsAddPostDialogOpen] = useState(false);
+  const [newPostName, setNewPostName] = useState('');
+  const [newPostDescription, setNewPostDescription] = useState('');
+  const [isSavingPost, setIsSavingPost] = useState(false);
 
   // Busca dados do supervisor logado para preencher o nome automaticamente
   const roleRef = useMemoFirebase(() => {
@@ -145,6 +159,35 @@ export default function DailyLaunchPage() {
     });
   };
 
+  const handleAddPost = async () => {
+    if (!newPostName.trim() || !db) return;
+    setIsSavingPost(true);
+
+    const id = newPostName.toLowerCase().replace(/\s/g, '_') + '_' + Date.now();
+    const docRef = doc(db, 'postos', id);
+    const data = {
+      id,
+      nome: newPostName,
+      descricao: newPostDescription || ''
+    };
+
+    setDoc(docRef, data)
+      .then(() => {
+        toast({ title: "Sucesso", description: "Novo posto cadastrado." });
+        setIsAddPostDialogOpen(false);
+        setNewPostName('');
+        setNewPostDescription('');
+      })
+      .catch(async () => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'create',
+          requestResourceData: data
+        }));
+      })
+      .finally(() => setIsSavingPost(false));
+  };
+
   const handleShareWhatsApp = () => {
     if (!dayEntries || !postos || !employees) return;
 
@@ -223,8 +266,48 @@ export default function DailyLaunchPage() {
             <Button variant="outline" size="sm" onClick={() => setIsPrintDialogOpen(true)}>
               <Printer className="h-4 w-4 mr-2" /> Imprimir
             </Button>
+            
+            <Dialog open={isAddPostDialogOpen} onOpenChange={setIsAddPostDialogOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" className="bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200">
+                  <Plus className="h-4 w-4 mr-2" /> Novo Posto
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader><DialogTitle>Cadastrar Novo Posto</DialogTitle></DialogHeader>
+                <div className="space-y-4 py-4">
+                  <div className="space-y-2">
+                    <Label>Nome do Posto</Label>
+                    <Input 
+                      value={newPostName} 
+                      onChange={(e) => setNewPostName(e.target.value)} 
+                      placeholder="Ex: PORTARIA SUL" 
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Descrição (Opcional)</Label>
+                    <Input 
+                      value={newPostDescription} 
+                      onChange={(e) => setNewPostDescription(e.target.value)} 
+                      placeholder="Ex: Acesso de pedestres" 
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button 
+                    onClick={handleAddPost} 
+                    disabled={isSavingPost || !newPostName.trim()}
+                    className="bg-header-dark"
+                  >
+                    {isSavingPost ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <MapPin className="h-4 w-4 mr-2" />}
+                    Salvar Posto
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
             <Button variant="ghost" size="sm" onClick={bootstrapPostos}>
-              <Database className="h-4 w-4 mr-2" /> Carregar Postos
+              <Database className="h-4 w-4 mr-2" /> Carregar Padrão
             </Button>
           </div>
         </div>
@@ -348,7 +431,7 @@ export default function DailyLaunchPage() {
 
         {sortedPostos.length === 0 && (
           <div className="p-8 text-center text-muted-foreground italic text-sm">
-            Nenhum posto cadastrado. Clique em "Carregar Postos" para iniciar.
+            Nenhum posto cadastrado. Clique em "Novo Posto" para iniciar.
           </div>
         )}
       </div>
