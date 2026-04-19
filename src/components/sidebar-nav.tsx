@@ -15,7 +15,8 @@ import {
   MapPin,
   LogOut,
   LogIn,
-  ShieldCheck
+  ShieldCheck,
+  Wallet
 } from "lucide-react"
 
 import {
@@ -36,6 +37,7 @@ const menuItems = [
   { icon: CalendarDays, label: "Escala", href: "/monthly" },
   { icon: MapPin, label: "Postos", href: "/posts" },
   { icon: Users, label: "Funcionários", href: "/employees" },
+  { icon: Wallet, label: "Centro de Custos", href: "/costs" },
   { icon: BarChart3, label: "Relatórios", href: "/reports" },
   { icon: Folder, label: "Arquivos", href: "/files" },
 ]
