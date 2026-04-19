@@ -19,10 +19,6 @@ service cloud.firestore {
       return isAdmin() || isSupervisor();
     }
 
-    function isResourceOwner(ownerId) {
-      return isSignedIn() && request.auth.uid == ownerId;
-    }
-
     // --- Collection Rules ---
 
     match /roles_admin/{adminId} {
@@ -42,28 +38,26 @@ service cloud.firestore {
     }
 
     match /funcionarios/{funcionarioId} {
-      allow get, list: if isManagement();
+      allow read: if request.auth != null;
       allow create: if isManagement() && request.resource.data.id == funcionarioId;
       allow update, delete: if isManagement();
     }
 
     match /postos/{postoId} {
-      allow get, list: if isManagement();
+      allow read: if request.auth != null;
       allow create: if isManagement() && request.resource.data.id == postoId;
       allow update, delete: if isManagement();
     }
 
     match /tiposTurno/{tipoTurnoId} {
-      allow get, list: if isManagement();
+      allow read: if request.auth != null;
       allow create: if isManagement() && request.resource.data.id == tipoTurnoId;
       allow update, delete: if isManagement();
     }
 
     match /escalasDiarias/{escalaDiariaId} {
-      allow get: if isManagement() || isResourceOwner(resource.data.funcionarioId);
-      allow list: if isSignedIn();
+      allow read: if request.auth != null;
       allow create: if isManagement() && request.resource.data.id == escalaDiariaId;
-      // Permite que a gestão atualize qualquer campo da escala, inclusive trocar o funcionário
       allow update: if isManagement();
       allow delete: if isManagement();
     }
