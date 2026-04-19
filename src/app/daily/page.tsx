@@ -1,9 +1,10 @@
+
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { Calendar as CalendarIcon, Wand2, Plus, Info, CheckCircle2 } from "lucide-react"
+import { Calendar as CalendarIcon, Wand2, Trash2, CheckCircle2, AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Calendar } from "@/components/ui/calendar"
@@ -19,8 +20,19 @@ import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { generateDailyScheduleSuggestion } from "@/ai/flows/generate-daily-schedule-suggestion"
 import { useToast } from "@/hooks/use-toast"
-import { useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, useUser } from "@/firebase"
+import { useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, useUser } from "@/firebase"
 import { collection, doc } from "firebase/firestore"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 export default function DailySchedule() {
   const [date, setDate] = useState<Date>(new Date())
@@ -31,7 +43,6 @@ export default function DailySchedule() {
   const db = useFirestore()
   const [assignments, setAssignments] = useState<Record<string, string>>({})
 
-  // Fetch real data from Firestore - Garantindo que só busca se houver usuário
   const funcionariosRef = useMemoFirebase(() => {
     if (!user) return null;
     return collection(db, "funcionarios");
@@ -47,9 +58,30 @@ export default function DailySchedule() {
     return collection(db, "tiposTurno");
   }, [db, user])
 
+  const escalasRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(db, "escalasDiarias");
+  }, [db, user])
+
   const { data: funcionarios, isLoading: loadingFuncs } = useCollection(funcionariosRef)
   const { data: postos, isLoading: loadingPostos } = useCollection(postosRef)
   const { data: tiposTurno } = useCollection(tiposTurnoRef)
+  const { data: escalas } = useCollection(escalasRef)
+
+  // Carrega atribuições existentes para a data selecionada
+  useEffect(() => {
+    if (escalas && postos) {
+      const dateStr = format(date, 'yyyy-MM-dd')
+      const currentAssignments: Record<string, string> = {}
+      
+      escalas.filter(e => e.data === dateStr).forEach(e => {
+        if (e.postoId) {
+          currentAssignments[e.postoId] = e.funcionarioId
+        }
+      })
+      setAssignments(currentAssignments)
+    }
+  }, [escalas, date, postos])
 
   const handleAIAutoFill = async () => {
     if (!funcionarios || !postos) return
@@ -67,7 +99,7 @@ export default function DailySchedule() {
         schedulingRules: "Distribuir funcionários conforme disponibilidade e evitar sobrecarga."
       })
 
-      const newAssignments: Record<string, string> = {}
+      const newAssignments: Record<string, string> = { ...assignments }
       result.suggestedSchedule.forEach(item => {
         const post = postos.find(p => p.nome === item.postName)
         if (post) {
@@ -96,28 +128,50 @@ export default function DailySchedule() {
     setIsSaving(true)
     const dateStr = format(date, 'yyyy-MM-dd')
     
-    Object.entries(assignments).forEach(([postId, funcId]) => {
-      if (!funcId || funcId === "none") return
-
-      const escalaId = `${dateStr}-${funcId}`
+    // Processa todos os postos
+    postos?.forEach(post => {
+      const funcId = assignments[post.id]
+      const escalaId = `${dateStr}-${post.id}` // Usando postoId na chave para gerenciar por posto
       const escalaRef = doc(db, "escalasDiarias", escalaId)
-      const tipoTurnoId = tiposTurno?.find(t => t.nome === "ORDIN")?.id || "ORDIN"
 
-      setDocumentNonBlocking(escalaRef, {
-        id: escalaId,
-        data: dateStr,
-        funcionarioId: funcId,
-        postoId: postId,
-        tipoTurnoId: tipoTurnoId,
-        observacoes: "Lançado via Portal do Supervisor"
-      }, { merge: true })
+      if (!funcId || funcId === "none") {
+        // Se estiver vago, remove o lançamento se existir
+        deleteDocumentNonBlocking(escalaRef)
+      } else {
+        const tipoTurnoId = tiposTurno?.find(t => t.nome === "ORDIN")?.id || "ORDIN"
+        setDocumentNonBlocking(escalaRef, {
+          id: escalaId,
+          data: dateStr,
+          funcionarioId: funcId,
+          postoId: post.id,
+          tipoTurnoId: tipoTurnoId,
+          observacoes: "Lançado via Portal do Supervisor"
+        }, { merge: true })
+      }
     })
 
     toast({
       title: "Escala Salva",
-      description: `Lançamentos para ${format(date, "dd/MM/yyyy")} concluídos com sucesso.`,
+      description: `Lançamentos para ${format(date, "dd/MM/yyyy")} atualizados.`,
     })
     setIsSaving(false)
+  }
+
+  const handleClearDay = () => {
+    if (!user || !postos) return
+    const dateStr = format(date, 'yyyy-MM-dd')
+    
+    postos.forEach(post => {
+      const escalaId = `${dateStr}-${post.id}`
+      const escalaRef = doc(db, "escalasDiarias", escalaId)
+      deleteDocumentNonBlocking(escalaRef)
+    })
+
+    setAssignments({})
+    toast({
+      title: "Lançamentos Excluídos",
+      description: `Toda a escala de ${format(date, "dd/MM/yyyy")} foi removida.`,
+    })
   }
 
   if (loadingFuncs || loadingPostos) {
@@ -154,6 +208,30 @@ export default function DailySchedule() {
               />
             </PopoverContent>
           </Popover>
+          
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" className="gap-2 text-destructive border-destructive/20 hover:bg-destructive/10">
+                <Trash2 className="h-4 w-4" />
+                Limpar Dia
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Excluir todos os lançamentos?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Esta ação irá remover permanentemente todos os funcionários escalados para o dia {format(date, "dd/MM/yyyy")}.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleClearDay} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                  Confirmar Exclusão
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
           <Button 
             onClick={handleAIAutoFill} 
             disabled={loadingAI}
@@ -180,25 +258,32 @@ export default function DailySchedule() {
               <div className="space-y-4">
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-muted-foreground">Funcionário Alocado</label>
-                  <Select 
-                    value={assignments[post.id] || "none"}
-                    onValueChange={(val) => setAssignments(prev => ({ ...prev, [post.id]: val }))}
-                  >
-                    <SelectTrigger className="bg-white">
-                      <SelectValue placeholder="Selecione um funcionário" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Vago / Folga</SelectItem>
-                      {funcionarios?.map((emp) => (
-                        <SelectItem key={emp.id} value={emp.id}>{emp.nome}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="flex gap-2">
+                    <Select 
+                      value={assignments[post.id] || "none"}
+                      onValueChange={(val) => setAssignments(prev => ({ ...prev, [post.id]: val }))}
+                    >
+                      <SelectTrigger className="bg-white flex-1">
+                        <SelectValue placeholder="Selecione um funcionário" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Vago / Folga</SelectItem>
+                        {funcionarios?.map((emp) => (
+                          <SelectItem key={emp.id} value={emp.id}>{emp.nome}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-                {assignments[post.id] && assignments[post.id] !== "none" && (
+                {assignments[post.id] && assignments[post.id] !== "none" ? (
                   <div className="flex items-start gap-2 text-xs text-green-600 bg-green-50 p-2 rounded border border-green-100">
                     <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                    <p>Funcionário confirmado para este posto.</p>
+                    <p>Funcionário pronto para o posto.</p>
+                  </div>
+                ) : (
+                  <div className="flex items-start gap-2 text-xs text-amber-600 bg-amber-50 p-2 rounded border border-amber-100">
+                    <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                    <p>Posto vago. Necessário alocação.</p>
                   </div>
                 )}
               </div>
@@ -214,10 +299,10 @@ export default function DailySchedule() {
       </div>
 
       <div className="flex justify-end gap-3 pt-6 border-t">
-        <Button variant="outline" className="px-8">Cancelar</Button>
+        <Button variant="outline" className="px-8" onClick={() => setAssignments({})}>Descartar Alterações</Button>
         <Button 
           onClick={handleSaveSchedule} 
-          disabled={isSaving || Object.keys(assignments).length === 0}
+          disabled={isSaving}
           className="bg-[#1e293b] hover:bg-[#1e293b]/90 px-8 font-bold"
         >
           {isSaving ? "Salvando..." : "Confirmar Lançamento do Dia"}
