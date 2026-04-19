@@ -7,7 +7,8 @@ import {
   Users,
   FileText,
   Archive,
-  Grid
+  Grid,
+  ClipboardList
 } from "lucide-react"
 
 import {
@@ -23,9 +24,9 @@ import {
 
 const menuItems = [
   { icon: CalendarDays, label: "Escala Mensal", href: "/monthly" },
+  { icon: ClipboardList, label: "Lançamento Diário", href: "/daily" },
   { icon: Users, label: "Funcionários", href: "/employees" },
   { icon: FileText, label: "Relatórios", href: "/reports" },
-  { icon: Archive, label: "Arquivos", href: "/archive" },
 ]
 
 export function SidebarNav() {
