@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -7,9 +8,11 @@ import { INITIAL_EMPLOYEES_DATA } from '@/lib/mock-data';
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Loader2, Settings2, Download, Printer, Database } from "lucide-react";
+import { Loader2, Printer, Database } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const DAYS = Array.from({ length: 30 }, (_, i) => i + 1);
 const WEEKDAYS = ["Qua", "Qui", "Sex", "Sáb", "Dom", "Seg", "Ter"];
@@ -30,21 +33,36 @@ export default function MonthlySchedule() {
     const docId = `${employeeId}_${dateStr}`;
     const docRef = doc(db, 'escalasDiarias', docId);
 
-    let nextType = 'ORDIN';
-    if (currentType === 'ORDIN') nextType = 'FOLGA';
-    else if (currentType === 'FOLGA') nextType = 'EXTRA';
-    else if (currentType === 'EXTRA') {
-      deleteDoc(docRef);
+    if (currentType === 'EXTRA') {
+      deleteDoc(docRef).catch(async () => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'delete'
+        }));
+      });
       return;
     }
 
-    setDoc(docRef, {
+    let nextType = 'ORDIN';
+    if (currentType === 'ORDIN') nextType = 'FOLGA';
+    else if (currentType === 'FOLGA') nextType = 'EXTRA';
+
+    const data = {
       id: docId,
       funcionarioId: employeeId,
       data: dateStr,
       tipoTurnoId: nextType,
       postoId: 'PADRAO'
-    });
+    };
+
+    setDoc(docRef, data, { merge: true })
+      .catch(async () => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'write',
+          requestResourceData: data
+        }));
+      });
   };
 
   const getEntry = (employeeId: string, day: number) => {
@@ -57,10 +75,7 @@ export default function MonthlySchedule() {
     const batch = writeBatch(db);
 
     try {
-      toast({ title: "Iniciando carga...", description: "Populando funcionários e escalas da imagem." });
-      
       INITIAL_EMPLOYEES_DATA.forEach((data, index) => {
-        // Usar index para IDs únicos
         const empId = `${data.nome.toLowerCase().replace(/\s/g, '_')}_${index}`;
         const empRef = doc(db, 'funcionarios', empId);
         
@@ -70,26 +85,11 @@ export default function MonthlySchedule() {
           cargo: data.cargo,
           dataAdmissao: '2024-01-01'
         });
-
-        for (const esc of data.escalas) {
-          const dateStr = `2026-04-${esc.dia.toString().padStart(2, '0')}`;
-          const escId = `${empId}_${dateStr}`;
-          const escRef = doc(db, 'escalasDiarias', escId);
-          
-          batch.set(escRef, {
-            id: escId,
-            funcionarioId: empId,
-            data: dateStr,
-            tipoTurnoId: esc.tipo,
-            postoId: 'PADRAO'
-          });
-        }
       });
 
       await batch.commit();
       toast({ title: "Sucesso!", description: "Dados da imagem carregados com sucesso." });
     } catch (e) {
-      console.error(e);
       toast({ variant: "destructive", title: "Erro na carga", description: "Não foi possível carregar os dados." });
     }
   };
@@ -154,7 +154,7 @@ export default function MonthlySchedule() {
               </tr>
             </thead>
             <TableBody>
-              {employees?.sort((a,b) => a.nome.localeCompare(b.nome)).map((emp) => {
+              {(employees || []).sort((a,b) => a.nome.localeCompare(b.nome)).map((emp) => {
                 const rowEntries = DAYS.map(d => getEntry(emp.id, d));
                 const totalPlantões = rowEntries.filter(e => e?.tipoTurnoId === 'ORDIN' || e?.tipoTurnoId === 'EXTRA').length;
 
@@ -226,8 +226,8 @@ export default function MonthlySchedule() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {employees?.sort((a,b) => a.nome.localeCompare(b.nome)).map(emp => {
-                    const empEntries = entries?.filter(e => e.funcionarioId === emp.id) || [];
+                  {(employees || []).sort((a,b) => a.nome.localeCompare(b.nome)).map(emp => {
+                    const empEntries = (entries || []).filter(e => e.funcionarioId === emp.id);
                     const ordin = empEntries.filter(e => e.tipoTurnoId === 'ORDIN').length;
                     const extra = empEntries.filter(e => e.tipoTurnoId === 'EXTRA').length;
                     return (
