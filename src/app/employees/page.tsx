@@ -22,6 +22,16 @@ import {
   DialogTrigger,
   DialogFooter
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { 
   Select, 
   SelectContent, 
@@ -40,7 +50,9 @@ export default function EmployeesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<any>(null);
+  const [employeeToDelete, setEmployeeToDelete] = useState<string | null>(null);
   const [isLoadingBatch, setIsLoadingBatch] = useState(false);
   
   const [name, setName] = useState('');
@@ -107,11 +119,15 @@ export default function EmployeesPage() {
     setIsEditDialogOpen(false);
   };
 
-  const handleDeleteEmployee = (id: string) => {
-    if (!db) return;
-    if (!confirm("Deseja realmente excluir este funcionário? Esta ação não pode ser desfeita.")) return;
+  const confirmDeleteEmployee = (id: string) => {
+    setEmployeeToDelete(id);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleDeleteEmployee = () => {
+    if (!db || !employeeToDelete) return;
     
-    const docRef = doc(db, 'funcionarios', id);
+    const docRef = doc(db, 'funcionarios', employeeToDelete);
     
     deleteDoc(docRef)
       .catch(async () => {
@@ -126,11 +142,13 @@ export default function EmployeesPage() {
       title: "Funcionário Excluído", 
       description: "O registro foi removido do banco de dados." 
     });
+    
+    setIsDeleteDialogOpen(false);
+    setEmployeeToDelete(null);
   };
 
   const loadDefaultEmployees = async () => {
     if (!db) return;
-    if (!confirm(`Deseja importar a lista padrão de Vigilantes para o sistema?`)) return;
     setIsLoadingBatch(true);
     const batch = writeBatch(db);
     try {
@@ -260,7 +278,7 @@ export default function EmployeesPage() {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        onClick={() => handleDeleteEmployee(emp.id)} 
+                        onClick={() => confirmDeleteEmployee(emp.id)} 
                         className="h-8 w-8 hover:bg-red-50"
                         title="Excluir"
                       >
@@ -305,6 +323,21 @@ export default function EmployeesPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Você tem certeza?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação não pode ser desfeita. Isso excluirá permanentemente o funcionário e removerá seus dados de nossos servidores.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setEmployeeToDelete(null)}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteEmployee} className="bg-red-600 hover:bg-red-700">Confirmar Exclusão</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

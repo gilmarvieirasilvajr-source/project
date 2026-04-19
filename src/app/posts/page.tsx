@@ -22,6 +22,16 @@ import {
   DialogTrigger,
   DialogFooter
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,7 +43,9 @@ export default function PostsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedPost, setSelectedPost] = useState<any>(null);
+  const [postToDelete, setPostToDelete] = useState<string | null>(null);
   const [isLoadingBatch, setIsLoadingBatch] = useState(false);
   
   const [name, setName] = useState('');
@@ -98,11 +110,15 @@ export default function PostsPage() {
     setIsEditDialogOpen(false);
   };
 
-  const handleDeletePost = (id: string) => {
-    if (!db) return;
-    if (!confirm("Deseja realmente excluir este posto? Funcionários escalados neste posto podem perder a referência visual.")) return;
+  const confirmDeletePost = (id: string) => {
+    setPostToDelete(id);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleDeletePost = () => {
+    if (!db || !postToDelete) return;
     
-    const docRef = doc(db, 'postos', id);
+    const docRef = doc(db, 'postos', postToDelete);
     
     deleteDoc(docRef)
       .catch(async () => {
@@ -115,13 +131,15 @@ export default function PostsPage() {
     toast({ 
       variant: "destructive",
       title: "Posto Excluído", 
-      description: "O registro foi removido." 
+      description: "O registro foi removido com sucesso." 
     });
+    
+    setIsDeleteDialogOpen(false);
+    setPostToDelete(null);
   };
 
   const loadDefaultPosts = async () => {
     if (!db) return;
-    if (!confirm(`Deseja importar a lista padrão de postos da imagem?`)) return;
     setIsLoadingBatch(true);
     const batch = writeBatch(db);
     try {
@@ -232,7 +250,7 @@ export default function PostsPage() {
                     </div>
                   </TableCell>
                   <TableCell className="p-4 text-muted-foreground font-medium text-xs">
-                    {p.descricao || "---"}
+                    {p.description || p.descricao || "---"}
                   </TableCell>
                   <TableCell className="p-4 text-right">
                     <div className="flex justify-end gap-2">
@@ -247,7 +265,7 @@ export default function PostsPage() {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        onClick={() => handleDeletePost(p.id)} 
+                        onClick={() => confirmDeletePost(p.id)} 
                         className="h-8 w-8 hover:bg-red-50"
                       >
                         <Trash2 className="h-4 w-4 text-red-400" />
@@ -284,6 +302,21 @@ export default function PostsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir Posto de Serviço?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja remover este posto? Funcionários escalados aqui perderão a referência do local na planilha.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPostToDelete(null)}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeletePost} className="bg-red-600 hover:bg-red-700">Confirmar Exclusão</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
