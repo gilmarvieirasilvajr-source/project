@@ -35,11 +35,11 @@ export default function FilesPage() {
     if (!employees || !entries) return;
     setIsExporting(true);
 
-    let csvContent = "data:text/csv;charset=utf-8,";
+    let rows: string[][] = [];
     
     if (type === 'produtividade') {
       // Cabeçalho Produtividade
-      csvContent += "Colaborador,Cargo,Plantões Ordinários,Plantões Extras,Total Plantões\n";
+      rows.push(["Colaborador", "Cargo", "Plantoes Ordinarios", "Plantoes Extras", "Total Plantoes"]);
       
       const sortedEmployees = [...employees].sort((a, b) => a.nome.localeCompare(b.nome));
       sortedEmployees.forEach(emp => {
@@ -47,12 +47,12 @@ export default function FilesPage() {
         const ordin = empEntries.filter(e => e.tipoTurnoId === 'ORDIN').length;
         const extra = empEntries.filter(e => e.tipoTurnoId === 'EXTRA').length;
         const total = ordin + extra;
-        csvContent += `${emp.nome},${emp.cargo},${ordin},${extra},${total}\n`;
+        rows.push([emp.nome, emp.cargo, ordin.toString(), extra.toString(), total.toString()]);
       });
     } else {
       // Cabeçalho Escala Mensal (Matriz)
       const days = Array.from({ length: 30 }, (_, i) => i + 1);
-      csvContent += "Colaborador," + days.join(",") + "\n";
+      rows.push(["Colaborador", ...days.map(d => d.toString())]);
       
       const sortedEmployees = [...employees].sort((a, b) => a.nome.localeCompare(b.nome));
       sortedEmployees.forEach(emp => {
@@ -62,17 +62,24 @@ export default function FilesPage() {
           const entry = entries.find(e => e.funcionarioId === emp.id && e.data === dateStr);
           row.push(entry?.tipoTurnoId || "-");
         });
-        csvContent += row.join(",") + "\n";
+        rows.push(row);
       });
     }
 
-    const encodedUri = encodeURI(csvContent);
+    // Join com ponto-e-vírgula para compatibilidade com Excel PT-BR
+    const csvContent = rows.map(r => r.join(";")).join("\n");
+    
+    // Adiciona o BOM para o Excel reconhecer como UTF-8
+    const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", `${type}_abril_2026.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     
     setTimeout(() => setIsExporting(false), 500);
   };
@@ -123,7 +130,7 @@ export default function FilesPage() {
               <FileSpreadsheet className="h-5 w-5 text-green-600" />
               <div className="text-left">
                 <p className="text-sm font-bold leading-none">Exportar Excel (CSV)</p>
-                <p className="text-[10px] font-medium text-muted-foreground uppercase">Formato de planilha editável</p>
+                <p className="text-[10px] font-medium text-muted-foreground uppercase">Compatível com Excel PT-BR</p>
               </div>
               <Download className="ml-auto h-4 w-4" />
             </Button>
@@ -188,10 +195,10 @@ export default function FilesPage() {
         <div className="flex">
           <div className="ml-3">
             <p className="text-sm text-amber-700 font-bold">
-              Dica de PDF
+              Dica de Importação
             </p>
             <p className="text-xs text-amber-600 mt-1">
-              Para gerar o PDF, o sistema levará você até a página correspondente. Lá, basta clicar no botão <strong>"Imprimir"</strong> e selecionar a opção <strong>"Salvar como PDF"</strong> na sua impressora.
+              Os arquivos foram otimizados para o Excel no Brasil (usa o separador ";" e codificação UTF-8). Basta abrir o arquivo baixado diretamente no seu Excel.
             </p>
           </div>
         </div>
