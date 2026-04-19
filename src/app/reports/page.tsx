@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -30,7 +31,8 @@ import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, DollarSign } from "
 export default function ReportsPage() {
   const db = useFirestore();
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
-  const [valorPlantao, setValorPlantao] = useState(100);
+  const [valorOrdinario, setValorOrdinario] = useState(100);
+  const [valorExtra, setValorExtra] = useState(100);
 
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees, isLoading: loadingEmployees } = useCollection(funcionariosQuery);
@@ -50,20 +52,22 @@ export default function ReportsPage() {
     const empEntries = (entries || []).filter(e => e.funcionarioId === emp.id);
     const ordin = empEntries.filter(e => e.tipoTurnoId === 'ORDIN').length;
     const extra = empEntries.filter(e => e.tipoTurnoId === 'EXTRA').length;
-    const valorTotalOrdinario = ordin * valorPlantao;
+    const valorTotalOrdinario = ordin * valorOrdinario;
+    const valorTotalExtra = extra * valorExtra;
     
     return {
       ...emp,
       ordin,
       extra,
       total: ordin + extra,
-      valorTotalOrdinario
+      valorTotalOrdinario,
+      valorTotalExtra
     };
   });
 
-  const totalGeralOrdin = stats.reduce((acc, curr) => acc + curr.ordin, 0);
-  const totalGeralExtra = stats.reduce((acc, curr) => acc + curr.extra, 0);
-  const valorTotalGeral = totalGeralOrdin * valorPlantao;
+  const totalGeralOrdinCount = stats.reduce((acc, curr) => acc + curr.ordin, 0);
+  const totalGeralExtraCount = stats.reduce((acc, curr) => acc + curr.extra, 0);
+  const valorTotalGeral = stats.reduce((acc, curr) => acc + curr.valorTotalOrdinario + curr.valorTotalExtra, 0);
 
   const handleConfirmPrint = () => {
     setIsPrintDialogOpen(false);
@@ -82,14 +86,23 @@ export default function ReportsPage() {
           </h1>
           <p className="text-muted-foreground">Consolidado de plantões e valores por colaborador.</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex gap-4">
           <div className="flex flex-col gap-1">
-            <Label className="text-[10px] font-bold uppercase text-slate-500">Valor Plantão (R$)</Label>
+            <Label className="text-[10px] font-bold uppercase text-slate-500">Valor Ordi (R$)</Label>
             <Input 
               type="number" 
-              value={valorPlantao} 
-              onChange={(e) => setValorPlantao(Number(e.target.value))}
-              className="w-32 h-9 font-bold text-primary border-2"
+              value={valorOrdinario} 
+              onChange={(e) => setValorOrdinario(Number(e.target.value))}
+              className="w-28 h-9 font-bold text-primary border-2"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-[10px] font-bold uppercase text-slate-500">Valor Extra (R$)</Label>
+            <Input 
+              type="number" 
+              value={valorExtra} 
+              onChange={(e) => setValorExtra(Number(e.target.value))}
+              className="w-28 h-9 font-bold text-primary border-2"
             />
           </div>
           <Button 
@@ -106,7 +119,11 @@ export default function ReportsPage() {
       <div className="hidden print:block text-center border-b-2 pb-6 mb-8">
         <h1 className="text-2xl font-black uppercase tracking-tighter">Relatório de Produtividade e Custos</h1>
         <p className="text-sm font-bold text-muted-foreground mt-1">Unidade de Vigilância Patrimonial</p>
-        <p className="text-xs mt-2 italic">Gerado em: {new Date().toLocaleDateString('pt-BR')} - Valor Base: {valorPlantao.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+        <p className="text-xs mt-2 italic">
+          Gerado em: {new Date().toLocaleDateString('pt-BR')} 
+          - Valor Ordi: {valorOrdinario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+          - Valor Extra: {valorExtra.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+        </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-4">
@@ -116,7 +133,7 @@ export default function ReportsPage() {
             <UserCheck className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-black text-orange-600">{totalGeralOrdin}</div>
+            <div className="text-2xl font-black text-orange-600">{totalGeralOrdinCount}</div>
           </CardContent>
         </Card>
         <Card className="border-2 shadow-sm">
@@ -125,7 +142,7 @@ export default function ReportsPage() {
             <TrendingUp className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-black text-red-600">{totalGeralExtra}</div>
+            <div className="text-2xl font-black text-red-600">{totalGeralExtraCount}</div>
           </CardContent>
         </Card>
         <Card className="border-2 bg-blue-50/30 shadow-sm">
@@ -145,7 +162,7 @@ export default function ReportsPage() {
             <BarChart3 className="h-4 w-4 text-slate-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-black text-slate-900">{totalGeralOrdin + totalGeralExtra}</div>
+            <div className="text-2xl font-black text-slate-900">{totalGeralOrdinCount + totalGeralExtraCount}</div>
           </CardContent>
         </Card>
       </div>
@@ -162,6 +179,7 @@ export default function ReportsPage() {
               <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900">Ordinários</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] text-slate-900">Extras</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] bg-blue-50 text-blue-900 print:bg-slate-100">Total Ordi</TableHead>
+              <TableHead className="text-center font-bold uppercase text-[11px] bg-red-50 text-red-900 print:bg-red-50">Total Ext</TableHead>
               <TableHead className="text-center font-bold uppercase text-[11px] bg-slate-100 text-slate-900 print:bg-slate-200">Total Geral</TableHead>
             </TableRow>
           </TableHeader>
@@ -174,6 +192,9 @@ export default function ReportsPage() {
                 <TableCell className="text-center font-black text-red-600">{item.extra}</TableCell>
                 <TableCell className="text-center font-black bg-blue-50/30 text-blue-700">
                   {item.valorTotalOrdinario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                </TableCell>
+                <TableCell className="text-center font-black bg-red-50/30 text-red-700">
+                  {item.valorTotalExtra.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                 </TableCell>
                 <TableCell className="text-center font-black bg-slate-50 text-slate-900">{item.total}</TableCell>
               </TableRow>
@@ -226,7 +247,7 @@ export default function ReportsPage() {
           .max-w-6xl {
             max-width: 100% !important;
           }
-          .bg-blue-50\/30 {
+          .bg-blue-50\/30, .bg-red-50\/30 {
             background-color: transparent !important;
           }
         }
