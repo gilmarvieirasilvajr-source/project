@@ -6,9 +6,9 @@ import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/s
 import { SidebarNav } from "@/components/sidebar-nav";
 import { Toaster } from "@/components/ui/toaster";
 import { FirebaseClientProvider } from "@/firebase/client-provider";
-import { useUser, useAuth, initiateAnonymousSignIn, useFirestore } from "@/firebase";
+import { useUser, useAuth, initiateAnonymousSignIn, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { useEffect } from "react";
-import { doc, setDoc } from "firebase/firestore";
+import { doc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -19,40 +19,36 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  // Rotas que exigem login de supervisor
+  // Verifica se o UID do usuário logado está na coleção de supervisores
+  const supervisorRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'roles_supervisor', user.uid);
+  }, [db, user]);
+  
+  const { data: supervisorRole, isLoading: loadingRole } = useDoc(supervisorRef);
+
   const isProtectedPath = pathname === '/daily';
+  const isLoginPage = pathname === '/login';
 
   useEffect(() => {
-    // Se não estiver logado e tentar acessar rota protegida, vai para login
-    if (!isUserLoading && !user && isProtectedPath) {
-      router.push('/login');
-      return;
-    }
-
-    // Se não estiver logado em nenhuma rota, entra anonimamente para visualização
-    if (!isUserLoading && !user && !isProtectedPath && pathname !== '/login') {
+    // Se não estiver logado em nada, entra anonimamente (padrão do app)
+    if (!isUserLoading && !user && !isLoginPage) {
       initiateAnonymousSignIn(auth);
     }
-  }, [user, isUserLoading, auth, isProtectedPath, pathname, router]);
+  }, [user, isUserLoading, auth, isLoginPage]);
 
-  // Se o usuário logar (e-mail), garantimos que ele tenha a role de supervisor para este protótipo
   useEffect(() => {
-    if (user && !user.isAnonymous && db) {
-      const supervisorRef = doc(db, 'roles_supervisor', user.uid);
-      setDoc(supervisorRef, { 
-        id: user.uid, 
-        role: 'supervisor',
-        email: user.email,
-        updatedAt: new Date().toISOString()
-      }, { merge: true });
+    // Se estiver em rota protegida, logado anonimamente, mas SEM a role de supervisor -> vai para login
+    if (!isUserLoading && !loadingRole && user && isProtectedPath && !supervisorRole) {
+      router.push('/login');
     }
-  }, [user, db]);
+  }, [user, isUserLoading, loadingRole, supervisorRole, isProtectedPath, router]);
 
-  if (isUserLoading) {
+  if (isUserLoading || (isProtectedPath && loadingRole)) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm font-medium text-muted-foreground">Carregando ambiente...</p>
+        <p className="text-sm font-medium text-muted-foreground">Validando acesso...</p>
       </div>
     );
   }

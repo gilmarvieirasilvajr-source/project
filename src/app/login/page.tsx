@@ -2,33 +2,52 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useAuth } from '@/firebase';
-import { initiateEmailSignIn } from '@/firebase/non-blocking-login';
+import { useAuth, useUser, useFirestore } from '@/firebase';
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { LayoutGrid, Loader2, Lock } from "lucide-react";
+import { Loader2, ShieldCheck, UserCog } from "lucide-react";
 import { useRouter } from 'next/navigation';
+import { doc, setDoc } from 'firebase/firestore';
+import { toast } from '@/hooks/use-toast';
 
 export default function LoginPage() {
-  const auth = useAuth();
+  const { user } = useUser();
+  const db = useFirestore();
   const router = useRouter();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    // initiateEmailSignIn é não-bloqueante, o AuthBarrier cuidará do redirecionamento
-    initiateEmailSignIn(auth, email, password);
+  const handleSupervisorAccess = async () => {
+    if (!user || !db) return;
     
-    // Pequeno delay para a UI
-    setTimeout(() => {
+    setLoading(true);
+    
+    try {
+      // Registra o UID atual como supervisor no Firestore
+      const supervisorRef = doc(db, 'roles_supervisor', user.uid);
+      await setDoc(supervisorRef, { 
+        id: user.uid, 
+        role: 'supervisor',
+        name: 'Supervisor Ativo',
+        lastLogin: new Date().toISOString()
+      }, { merge: true });
+
+      toast({
+        title: "Acesso Autorizado",
+        description: "Você agora possui permissões de supervisor.",
+      });
+
+      // Pequeno delay para garantir que o Firestore processou e o AuthBarrier reconheça
+      setTimeout(() => {
+        router.push('/daily');
+      }, 800);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Erro de Acesso",
+        description: "Não foi possível validar seu acesso de supervisor.",
+      });
       setLoading(false);
-      router.push('/daily');
-    }, 1500);
+    }
   };
 
   return (
@@ -36,51 +55,39 @@ export default function LoginPage() {
       <Card className="w-full max-w-md border-2 shadow-xl">
         <CardHeader className="space-y-1 text-center">
           <div className="flex justify-center mb-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-header-dark text-white">
-              <Lock className="h-6 w-6" />
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-header-dark text-white">
+              <ShieldCheck className="h-8 w-8" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold uppercase tracking-tighter">Área Restrita</CardTitle>
-          <CardDescription>
-            Identifique-se para acessar o Lançamento Diário.
+          <CardTitle className="text-2xl font-bold uppercase tracking-tighter text-header-dark">Acesso Restrito</CardTitle>
+          <CardDescription className="font-medium">
+            Área exclusiva para supervisores de campo.
           </CardDescription>
         </CardHeader>
-        <form onSubmit={handleLogin}>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">E-mail</Label>
-              <Input 
-                id="email" 
-                type="email" 
-                placeholder="exemplo@empresa.com" 
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required 
-                className="border-2"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Senha</Label>
-              <Input 
-                id="password" 
-                type="password" 
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required 
-                className="border-2"
-              />
-            </div>
-          </CardContent>
-          <CardFooter>
-            <Button 
-              type="submit" 
-              className="w-full bg-header-dark hover:bg-slate-800 h-12 text-lg font-bold uppercase"
-              disabled={loading}
-            >
-              {loading ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : "Entrar no Sistema"}
-            </Button>
-          </CardFooter>
-        </form>
+        <CardContent className="text-center py-6">
+          <p className="text-sm text-muted-foreground mb-6">
+            Clique no botão abaixo para habilitar as funções de lançamento de escala e gerenciamento da unidade.
+          </p>
+          <Button 
+            onClick={handleSupervisorAccess}
+            className="w-full bg-header-dark hover:bg-slate-800 h-16 text-lg font-bold uppercase flex items-center justify-center gap-3"
+            disabled={loading}
+          >
+            {loading ? (
+              <Loader2 className="h-6 w-6 animate-spin" />
+            ) : (
+              <>
+                <UserCog className="h-6 w-6" />
+                Entrar como Supervisor
+              </>
+            )}
+          </Button>
+        </CardContent>
+        <CardFooter className="bg-slate-50 border-t justify-center py-4">
+          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+            Sistema de Identificação Operacional
+          </p>
+        </CardFooter>
       </Card>
     </div>
   );
