@@ -35,7 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Wallet, Banknote, Landmark, Printer, Plus, Pencil, Trash2, Receipt } from "lucide-react";
+import { Loader2, Wallet, Banknote, Printer, Plus, Pencil, Trash2, Receipt, Calendar } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -44,9 +44,6 @@ import { FirestorePermissionError } from '@/firebase/errors';
 export default function CostsCenterPage() {
   const db = useFirestore();
   const [selectedMonth, setSelectedMonth] = useState('');
-  // Valores mantidos internamente mas ocultos da interface
-  const [valorOrdinario] = useState(120);
-  const [valorExtra] = useState(150);
 
   // Estados para lançamento de despesa
   const [isExpenseDialogOpen, setIsExpenseDialogOpen] = useState(false);
@@ -63,34 +60,11 @@ export default function CostsCenterPage() {
     setExpenseDate(format(now, 'yyyy-MM-dd'));
   }, []);
 
-  const postosQuery = useMemoFirebase(() => collection(db, 'postos'), [db]);
-  const { data: postos, isLoading: loadingPostos } = useCollection(postosQuery);
-
-  const escalasQuery = useMemoFirebase(() => collection(db, 'escalasDiarias'), [db]);
-  const { data: entries, isLoading: loadingEntries } = useCollection(escalasQuery);
-
-  const despesasQuery = useMemoFirebase(() => collection(db, 'despesas'), [db]);
+  const despesasQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return collection(db, 'despesas');
+  }, [db]);
   const { data: despesas, isLoading: loadingDespesas } = useCollection(despesasQuery);
-
-  const costsByPost = useMemo(() => {
-    if (!entries || !postos || !selectedMonth) return [];
-    
-    const filteredEntries = entries.filter(e => e.data && e.data.startsWith(selectedMonth));
-    
-    return postos.map(p => {
-      const postEntries = filteredEntries.filter(e => e.postoId === p.id);
-      const ordin = postEntries.filter(e => e.tipoTurnoId === 'ORDIN').length;
-      const extra = postEntries.filter(e => e.tipoTurnoId === 'EXTRA').length;
-      const total = (ordin * valorOrdinario) + (extra * valorExtra);
-      
-      return {
-        ...p,
-        ordin,
-        extra,
-        total
-      };
-    }).sort((a, b) => b.total - a.total);
-  }, [entries, postos, selectedMonth, valorOrdinario, valorExtra]);
 
   const filteredDespesas = useMemo(() => {
     if (!despesas || !selectedMonth) return [];
@@ -98,9 +72,7 @@ export default function CostsCenterPage() {
       .sort((a, b) => b.data.localeCompare(a.data));
   }, [despesas, selectedMonth]);
 
-  const totalPlantões = costsByPost.reduce((acc, curr) => acc + curr.total, 0);
   const totalDespesasExtras = filteredDespesas.reduce((acc, curr) => acc + (Number(curr.valor) || 0), 0);
-  const totalGeral = totalPlantões + totalDespesasExtras;
 
   const handleSaveExpense = async () => {
     if (!expenseDesc.trim() || !expenseValue || !expenseDate || !db) return;
@@ -163,7 +135,7 @@ export default function CostsCenterPage() {
     setIsExpenseDialogOpen(true);
   };
 
-  if (!selectedMonth || loadingEntries || loadingPostos || loadingDespesas) {
+  if (!selectedMonth || loadingDespesas) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -180,7 +152,7 @@ export default function CostsCenterPage() {
               <Wallet className="h-6 w-6 text-primary" />
               Centro de Custos
             </h1>
-            <p className="text-xs text-muted-foreground font-bold uppercase">Gestão Financeira e Lançamentos</p>
+            <p className="text-xs text-muted-foreground font-bold uppercase">Gestão Financeira e Lançamentos de Despesas</p>
           </div>
           
           <div className="flex flex-wrap gap-4">
@@ -259,159 +231,104 @@ export default function CostsCenterPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-3">
         <Card className="border-2 shadow-sm border-blue-100">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Custo Total</CardTitle>
+            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Total de Despesas</CardTitle>
             <Wallet className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-blue-600">
-              {totalGeral.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+              {totalDespesasExtras.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
             </div>
-            <p className="text-[9px] font-bold text-muted-foreground uppercase mt-1">Soma de plantões + despesas</p>
+            <p className="text-[9px] font-bold text-muted-foreground uppercase mt-1">Soma de todos os lançamentos manuais</p>
           </CardContent>
         </Card>
 
         <Card className="border-2 shadow-sm border-slate-100">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Custo Plantões</CardTitle>
-            <Banknote className="h-4 w-4 text-slate-500" />
+            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Quantidade de Lançamentos</CardTitle>
+            <Receipt className="h-4 w-4 text-slate-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-slate-900">
-              {totalPlantões.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+              {filteredDespesas.length}
             </div>
+            <p className="text-[9px] font-bold text-muted-foreground uppercase mt-1">Registros no mês selecionado</p>
           </CardContent>
         </Card>
 
         <Card className="border-2 shadow-sm border-orange-100">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Despesas Operacionais</CardTitle>
-            <Receipt className="h-4 w-4 text-orange-500" />
+            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Mês em Exercício</CardTitle>
+            <Calendar className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-black text-orange-600">
-              {totalDespesasExtras.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+            <div className="text-2xl font-black text-orange-600 uppercase">
+              {selectedMonth ? format(new Date(selectedMonth + '-01T12:00:00'), 'MMMM yyyy') : '---'}
             </div>
-            <p className="text-[9px] font-bold text-muted-foreground uppercase mt-1">{filteredDespesas.length} lançamentos manuais</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-2 shadow-sm border-green-100">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Posto mais Oneroso</CardTitle>
-            <Landmark className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-lg font-black text-slate-900 truncate uppercase">
-              {costsByPost.length > 0 ? costsByPost[0].nome : "---"}
-            </div>
-            <p className="text-[9px] font-bold text-muted-foreground uppercase">
-              {costsByPost.length > 0 ? costsByPost[0].total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : "Sem dados"}
-            </p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="bg-white border-2 rounded-xl overflow-hidden shadow-sm">
-          <div className="p-4 bg-slate-50 border-b-2">
-            <h2 className="text-sm font-black uppercase flex items-center gap-2">
-              <Landmark className="h-4 w-4" />
-              Custos de Plantão - {selectedMonth}
-            </h2>
-          </div>
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-slate-100/50">
-                <TableHead className="font-black uppercase text-[9px] text-slate-900">Posto</TableHead>
-                <TableHead className="text-center font-black uppercase text-[9px] text-slate-900">Ord/Ext</TableHead>
-                <TableHead className="text-right font-black uppercase text-[9px] text-slate-900">Total (R$)</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {costsByPost.map((item) => (
-                <TableRow key={item.id} className="hover:bg-muted/30 border-b">
-                  <TableCell className="font-bold text-slate-900 py-3 uppercase text-[10px]">{item.nome}</TableCell>
-                  <TableCell className="text-center font-black text-[10px]">
-                    {item.ordin} / <span className="text-red-600">{item.extra}</span>
-                  </TableCell>
-                  <TableCell className="text-right font-black text-slate-900 text-[10px]">
-                    {item.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {costsByPost.length === 0 && (
-                <TableRow><TableCell colSpan={3} className="h-20 text-center italic text-muted-foreground text-[10px]">Sem dados</TableCell></TableRow>
-              )}
-            </TableBody>
-            <TableFooter className="bg-slate-900 text-white font-black">
-              <TableRow>
-                <TableCell className="uppercase text-[9px]">Subtotal</TableCell>
-                <TableCell className="text-center text-[10px]">---</TableCell>
-                <TableCell className="text-right text-green-400 text-[11px]">
-                  {totalPlantões.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+      <div className="bg-white border-2 rounded-xl overflow-hidden shadow-sm">
+        <div className="p-4 bg-slate-50 border-b-2">
+          <h2 className="text-sm font-black uppercase flex items-center gap-2">
+            <Receipt className="h-4 w-4" />
+            Detalhamento de Despesas Operacionais - {selectedMonth}
+          </h2>
+        </div>
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-slate-100/50">
+              <TableHead className="font-black uppercase text-[9px] text-slate-900">Data</TableHead>
+              <TableHead className="font-black uppercase text-[9px] text-slate-900">Descrição</TableHead>
+              <TableHead className="text-right font-black uppercase text-[9px] text-slate-900">Valor (R$)</TableHead>
+              <TableHead className="w-24 print:hidden"></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredDespesas.map((item) => (
+              <TableRow key={item.id} className="hover:bg-muted/30 border-b group">
+                <TableCell className="py-3 font-bold text-slate-500 text-[10px]">
+                  {item.data ? format(new Date(item.data + 'T12:00:00'), 'dd/MM/yyyy') : '---'}
+                </TableCell>
+                <TableCell className="py-3">
+                  <span className="font-bold text-slate-900 uppercase text-[10px]">{item.descricao}</span>
+                </TableCell>
+                <TableCell className="text-right font-black text-slate-900 text-[10px]">
+                  {item.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                </TableCell>
+                <TableCell className="text-right print:hidden">
+                  <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEditExpense(item)}>
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => setExpenseToDelete(item.id)}>
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
-            </TableFooter>
-          </Table>
-        </div>
-
-        <div className="bg-white border-2 rounded-xl overflow-hidden shadow-sm">
-          <div className="p-4 bg-slate-50 border-b-2 flex justify-between items-center">
-            <h2 className="text-sm font-black uppercase flex items-center gap-2">
-              <Receipt className="h-4 w-4" />
-              Despesas Operacionais - {selectedMonth}
-            </h2>
-          </div>
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-slate-100/50">
-                <TableHead className="font-black uppercase text-[9px] text-slate-900">Data/Desc</TableHead>
-                <TableHead className="text-right font-black uppercase text-[9px] text-slate-900">Valor (R$)</TableHead>
-                <TableHead className="w-20 print:hidden"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredDespesas.map((item) => (
-                <TableRow key={item.id} className="hover:bg-muted/30 border-b group">
-                  <TableCell className="py-3">
-                    <div className="flex flex-col">
-                      <span className="text-[9px] font-bold text-muted-foreground">{item.data ? format(new Date(item.data + 'T00:00:00'), 'dd/MM/yy') : '---'}</span>
-                      <span className="font-bold text-slate-900 uppercase text-[10px]">{item.descricao}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right font-black text-orange-600 text-[10px]">
-                    {item.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                  </TableCell>
-                  <TableCell className="text-right print:hidden">
-                    <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => openEditExpense(item)}>
-                        <Pencil className="h-3 w-3" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-6 w-6 text-red-500" onClick={() => setExpenseToDelete(item.id)}>
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {filteredDespesas.length === 0 && (
-                <TableRow><TableCell colSpan={3} className="h-20 text-center italic text-muted-foreground text-[10px]">Nenhuma despesa lançada</TableCell></TableRow>
-              )}
-            </TableBody>
-            <TableFooter className="bg-slate-900 text-white font-black">
+            ))}
+            {filteredDespesas.length === 0 && (
               <TableRow>
-                <TableCell className="uppercase text-[9px]">Subtotal Despesas</TableCell>
-                <TableCell className="text-right text-orange-400 text-[11px]">
-                  {totalDespesasExtras.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                <TableCell colSpan={4} className="h-32 text-center italic text-muted-foreground text-[10px] uppercase font-bold">
+                  Nenhuma despesa lançada para este período.
                 </TableCell>
-                <TableCell className="print:hidden"></TableCell>
               </TableRow>
-            </TableFooter>
-          </Table>
-        </div>
+            )}
+          </TableBody>
+          <TableFooter className="bg-slate-900 text-white font-black">
+            <TableRow>
+              <TableCell colSpan={2} className="uppercase text-[9px]">Total Geral de Despesas</TableCell>
+              <TableCell className="text-right text-green-400 text-sm">
+                {totalDespesasExtras.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+              </TableCell>
+              <TableCell className="print:hidden"></TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
       </div>
 
       <AlertDialog open={!!expenseToDelete} onOpenChange={(open) => !open && setExpenseToDelete(null)}>
