@@ -1,7 +1,10 @@
+
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
+import { useUser, useAuth } from "@/firebase"
+import { signOut } from "firebase/auth"
 import { 
   CalendarDays,
   Users,
@@ -9,7 +12,9 @@ import {
   Folder,
   LayoutGrid,
   ClipboardList,
-  MapPin
+  MapPin,
+  LogOut,
+  LogIn
 } from "lucide-react"
 
 import {
@@ -20,7 +25,9 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarSeparator,
+  SidebarFooter,
 } from "@/components/ui/sidebar"
+import { Button } from "./ui/button"
 
 const menuItems = [
   { icon: ClipboardList, label: "Lançamento Diário", href: "/daily" },
@@ -33,6 +40,14 @@ const menuItems = [
 
 export function SidebarNav() {
   const pathname = usePathname()
+  const { user } = useUser()
+  const auth = useAuth()
+  const router = useRouter()
+
+  const handleLogout = async () => {
+    await signOut(auth)
+    router.push('/')
+  }
 
   return (
     <Sidebar className="bg-white border-r">
@@ -66,6 +81,31 @@ export function SidebarNav() {
           ))}
         </SidebarMenu>
       </SidebarContent>
+      <SidebarFooter className="p-4 border-t">
+        {user && !user.isAnonymous ? (
+          <div className="space-y-2">
+            <div className="px-2 py-1">
+              <p className="text-[10px] font-bold text-muted-foreground uppercase">Logado como:</p>
+              <p className="text-xs font-bold truncate">{user.email}</p>
+            </div>
+            <Button 
+              variant="ghost" 
+              onClick={handleLogout}
+              className="w-full justify-start text-red-500 hover:text-red-600 hover:bg-red-50 p-2 h-9"
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Sair
+            </Button>
+          </div>
+        ) : (
+          <SidebarMenuButton asChild className="hover:bg-slate-100 rounded-lg p-2 h-10">
+            <Link href="/login" className="flex items-center gap-2">
+              <LogIn className="h-4 w-4" />
+              <span className="font-semibold text-sm">Acesso Supervisor</span>
+            </Link>
+          </SidebarMenuButton>
+        )}
+      </SidebarFooter>
     </Sidebar>
   )
 }

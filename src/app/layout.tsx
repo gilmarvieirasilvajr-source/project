@@ -1,3 +1,4 @@
+
 'use client';
 
 import './globals.css';
@@ -9,26 +10,39 @@ import { useUser, useAuth, initiateAnonymousSignIn, useFirestore } from "@/fireb
 import { useEffect } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 
 function AuthBarrier({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
   const db = useFirestore();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  // Rotas que exigem login de supervisor
+  const isProtectedPath = pathname === '/daily';
 
   useEffect(() => {
-    if (!isUserLoading && !user) {
+    // Se não estiver logado e tentar acessar rota protegida, vai para login
+    if (!isUserLoading && !user && isProtectedPath) {
+      router.push('/login');
+      return;
+    }
+
+    // Se não estiver logado em nenhuma rota, entra anonimamente para visualização
+    if (!isUserLoading && !user && !isProtectedPath && pathname !== '/login') {
       initiateAnonymousSignIn(auth);
     }
-  }, [user, isUserLoading, auth]);
+  }, [user, isUserLoading, auth, isProtectedPath, pathname, router]);
 
-  // Garantir que o usuário logado tenha a role de supervisor para o protótipo
+  // Se o usuário logar (e-mail), garantimos que ele tenha a role de supervisor para este protótipo
   useEffect(() => {
-    if (user && db) {
+    if (user && !user.isAnonymous && db) {
       const supervisorRef = doc(db, 'roles_supervisor', user.uid);
-      // Usar setDoc com merge diretamente para garantir a role de forma rápida
       setDoc(supervisorRef, { 
         id: user.uid, 
         role: 'supervisor',
+        email: user.email,
         updatedAt: new Date().toISOString()
       }, { merge: true });
     }
@@ -64,7 +78,7 @@ export default function RootLayout({
             <SidebarProvider>
               <SidebarNav />
               <SidebarInset>
-                <header className="flex h-14 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+                <header className="flex h-14 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 print:hidden">
                   <SidebarTrigger />
                   <div className="flex-1 font-semibold text-lg text-header-dark">Gestão Operacional</div>
                 </header>
