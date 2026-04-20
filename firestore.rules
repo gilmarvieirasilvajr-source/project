@@ -27,6 +27,11 @@ service cloud.firestore {
       allow write: if isManagement();
     }
 
+    match /contratos/{id} {
+      allow read: if isSignedIn();
+      allow write: if isManagement();
+    }
+
     match /postos/{id} {
       allow read: if isSignedIn();
       allow write: if isManagement();
@@ -49,15 +54,12 @@ service cloud.firestore {
 
     match /roles_supervisor/{uid} {
       allow read: if isSignedIn();
-      // Permite que o próprio usuário crie/atualize sua sessão de supervisor ao logar
       allow create, update: if isSignedIn() && request.auth.uid == uid;
       allow delete: if isAdmin();
     }
 
     match /roles_admin/{uid} {
       allow read: if isSignedIn();
-      // Correção: permite que o usuário escreva sua própria autorização de admin 
-      // Necessário para o bootstrap do usuário 'admin' no portal
       allow write: if isSignedIn() && request.auth.uid == uid;
     }
 

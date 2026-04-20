@@ -9,10 +9,22 @@
         "id": { "type": "string" },
         "nome": { "type": "string" },
         "cargo": { "type": "string", "enum": ["VIGILANTE", "SUPERVISOR", "COORDENADOR", "ADMINISTRACAO", "DIRETOR"] },
+        "contratoId": { "type": "string", "description": "ID do contrato/divisão ao qual o funcionário pertence." },
         "dataAdmissao": { "type": "string", "format": "date" },
         "senha": { "type": "string", "description": "Senha de acesso para cargos de gestão." }
       },
       "required": ["id", "nome", "cargo"]
+    },
+    "Contrato": {
+      "title": "Contrato",
+      "type": "object",
+      "description": "Divisão ou contrato de serviço (ex: Unidade Centro, Posto X).",
+      "properties": {
+        "id": { "type": "string" },
+        "nome": { "type": "string" },
+        "descricao": { "type": "string" }
+      },
+      "required": ["id", "nome"]
     },
     "Posto": {
       "title": "Posto",
@@ -95,6 +107,10 @@
     "/funcionarios/{funcionarioId}": {
       "schema": "#/backend/entities/Funcionario",
       "description": "Coleção de funcionários da unidade."
+    },
+    "/contratos/{contratoId}": {
+      "schema": "#/backend/entities/Contrato",
+      "description": "Divisões de contratos de serviço."
     },
     "/postos/{postoId}": {
       "schema": "#/backend/entities/Posto",
