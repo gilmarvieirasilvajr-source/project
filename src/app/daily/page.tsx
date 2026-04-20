@@ -8,16 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { 
   Dialog, 
   DialogContent, 
   DialogHeader, 
@@ -25,8 +15,8 @@ import {
   DialogTrigger,
   DialogFooter
 } from "@/components/ui/dialog";
-import { Loader2, Pin, Printer, Database, ClipboardList, Plus, MapPin } from "lucide-react";
-import { format } from "date-fns";
+import { Loader2, Pin, Database, ClipboardList, Plus, MapPin } from "lucide-react";
+import { format, isValid } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
 import { INITIAL_POSTOS_DATA } from '@/lib/mock-data';
@@ -38,7 +28,6 @@ export default function DailyLaunchPage() {
   const db = useFirestore();
   const [selectedDate, setSelectedDate] = useState('');
   const [supervisorName, setSupervisorName] = useState('');
-  const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
   
   const [isAddPostDialogOpen, setIsAddPostDialogOpen] = useState(false);
   const [newPostName, setNewPostName] = useState('');
@@ -143,7 +132,10 @@ export default function DailyLaunchPage() {
 
   const sortedPostos = postos?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
   const sortedEmployees = employees?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
-  const displayDate = new Date(selectedDate + 'T12:00:00');
+  
+  // Garantir que a data é válida antes de tentar formatar
+  const displayDate = selectedDate ? new Date(selectedDate + 'T12:00:00') : null;
+  const isDateReady = displayDate && isValid(displayDate);
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto pb-12">
@@ -200,7 +192,11 @@ export default function DailyLaunchPage() {
       <div className="bg-white border-2 border-slate-200 rounded shadow-sm overflow-hidden">
         <div className="bg-slate-50 border-b-2 p-4 text-center">
           <h2 className="text-sm font-black uppercase">
-            *ESCALA DIÁRIA {format(displayDate, "dd/MM/yyyy", { locale: ptBR })} ({format(displayDate, "EEEE", { locale: ptBR }).toUpperCase()})*
+            {isDateReady ? (
+              `*ESCALA DIÁRIA ${format(displayDate, "dd/MM/yyyy", { locale: ptBR })} (${format(displayDate, "EEEE", { locale: ptBR }).toUpperCase()})*`
+            ) : (
+              "*AGUARDANDO DATA...*"
+            )}
           </h2>
           <p className="text-[10px] font-bold mt-2 text-left uppercase border-t pt-2">
             Supervisor: <span className="underline">{supervisorName || "_________"}</span>
