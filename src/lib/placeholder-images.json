@@ -1,3 +1,10 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "app-logo",
+      "description": "Logo Proteger Segurança Patrimonial",
+      "imageUrl": "https://picsum.photos/seed/proteger-logo/400/300",
+      "imageHint": "security logo"
+    }
+  ]
 }
