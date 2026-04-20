@@ -150,12 +150,14 @@ export default function LoginPage() {
       <Card className="w-full max-w-md border-2 shadow-2xl">
         <CardHeader className="space-y-1 text-center border-b bg-slate-50/50 rounded-t-lg pb-8">
           <div className="flex justify-center mb-4">
-            <div className="relative h-32 w-48">
+            <div className="relative flex h-24 w-full items-center justify-center">
               {logo ? (
                 <Image 
                   src={logo.imageUrl} 
                   alt={logo.description} 
-                  fill 
+                  width={180}
+                  height={120}
+                  priority
                   className="object-contain"
                   data-ai-hint={logo.imageHint}
                 />

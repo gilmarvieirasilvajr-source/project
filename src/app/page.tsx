@@ -20,12 +20,13 @@ export default function Home() {
     <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-8 max-w-6xl mx-auto px-4">
       <div className="text-center space-y-6">
         <div className="flex justify-center mb-2">
-          <div className="relative h-32 w-48">
+          <div className="relative h-24 w-full flex items-center justify-center">
             {logo && (
               <Image 
                 src={logo.imageUrl} 
                 alt={logo.description} 
-                fill 
+                width={200}
+                height={133}
                 className="object-contain"
                 data-ai-hint={logo.imageHint}
               />

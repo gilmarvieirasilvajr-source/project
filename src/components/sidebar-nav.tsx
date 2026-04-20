@@ -54,7 +54,6 @@ export function SidebarNav() {
 
   const logo = PlaceHolderImages.find(img => img.id === 'app-logo');
 
-  // Verifica se é supervisor
   const supervisorRef = useMemoFirebase(() => {
     if (!db || !user) return null;
     return doc(db, 'roles_supervisor', user.uid);
@@ -68,7 +67,6 @@ export function SidebarNav() {
     
     logAction(db, supervisorRole?.name || 'Sessão', 'LOGOUT', 'Usuário encerrou a sessão.');
 
-    // Remove a role de supervisor do Firestore para "deslogar"
     const docRef = doc(db, 'roles_supervisor', user.uid);
     const adminRef = doc(db, 'roles_admin', user.uid);
     
@@ -92,8 +90,9 @@ export function SidebarNav() {
               <Image 
                 src={logo.imageUrl} 
                 alt="Logo" 
-                fill 
-                className="object-contain p-1"
+                width={32}
+                height={24}
+                className="object-contain"
                 data-ai-hint={logo.imageHint}
               />
             ) : (
