@@ -34,18 +34,21 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
 
+  // Essencial para evitar erros de hidratação no Next.js
   useEffect(() => { 
     setMounted(true); 
   }, []);
 
   const isLoginPage = pathname === '/login';
 
+  // Tenta o login anônimo automático se não houver usuário
   useEffect(() => {
     if (mounted && !isUserLoading && !user) {
       initiateAnonymousSignIn(auth);
     }
   }, [user, isUserLoading, auth, mounted]);
 
+  // Consulta se o usuário atual tem uma role de supervisor
   const supervisorRef = useMemoFirebase(() => {
     if (!db || !user) return null;
     return doc(db, 'roles_supervisor', user.uid);
@@ -53,30 +56,28 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   
   const { data: supervisorRole, isLoading: loadingRole } = useDoc(supervisorRef);
 
+  // Redireciona para login se não estiver autorizado e não estiver na página de login
   useEffect(() => {
     if (mounted && !isUserLoading && !loadingRole && user && !supervisorRole && !isLoginPage) {
       router.push('/login');
     }
   }, [user, isUserLoading, loadingRole, supervisorRole, isLoginPage, router, mounted]);
 
+  // Enquanto não monta no cliente, não renderiza nada para evitar desvio de hidratação
   if (!mounted) return null;
 
-  // Libera a página de login imediatamente para evitar travamentos
+  // A página de login deve ser liberada imediatamente sem travas de loading
   if (isLoginPage) return <>{children}</>;
 
-  // Carregamento inicial do Firebase Auth
-  if (isUserLoading) return <LoadingScreen />;
+  // Para as demais páginas, aplicamos os estados de carregamento e proteção
+  if (isUserLoading || !user) return <LoadingScreen />;
 
-  // Aguarda o login anônimo ou real
-  if (!user) return <LoadingScreen />;
+  // Se estiver carregando a role, mostra o loading
+  if (loadingRole) return <LoadingScreen />;
 
-  // Se for rota protegida, aguarda a verificação da role
-  if (!supervisorRole) {
-    if (loadingRole) return <LoadingScreen />;
-    // Se não tiver role e não for login, o useEffect acima fará o redirect
-    // Enquanto isso, mostramos o loading para não vazar conteúdo protegido
-    return <LoadingScreen />;
-  }
+  // Se não tem role e não é a página de login, o useEffect acima fará o push
+  // Mostramos o loading nesse intervalo para não vazar conteúdo protegido
+  if (!supervisorRole) return <LoadingScreen />;
 
   return <>{children}</>;
 }
