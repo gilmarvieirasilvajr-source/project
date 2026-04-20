@@ -9,7 +9,8 @@
         "id": { "type": "string" },
         "nome": { "type": "string" },
         "cargo": { "type": "string", "enum": ["VIGILANTE", "SUPERVISOR", "COORDENADOR", "ADMINISTRACAO", "DIRETOR"] },
-        "dataAdmissao": { "type": "string", "format": "date" }
+        "dataAdmissao": { "type": "string", "format": "date" },
+        "senha": { "type": "string", "description": "Senha de acesso para cargos de gestão." }
       },
       "required": ["id", "nome", "cargo"]
     },

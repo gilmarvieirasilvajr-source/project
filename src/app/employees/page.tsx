@@ -43,8 +43,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, Pencil, Trash2, Loader2, Search, Database } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, Search, Database, Lock } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+
+const AUTHORIZED_ROLES = ['SUPERVISOR', 'ADMINISTRACAO', 'DIRETOR'];
 
 export default function EmployeesPage() {
   const db = useFirestore();
@@ -58,6 +60,7 @@ export default function EmployeesPage() {
   
   const [name, setName] = useState('');
   const [role, setRole] = useState('VIGILANTE');
+  const [password, setPassword] = useState('');
 
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees, isLoading } = useCollection(funcionariosQuery);
@@ -74,12 +77,16 @@ export default function EmployeesPage() {
 
     const id = name.toLowerCase().replace(/\s/g, '_') + '_' + Date.now();
     const docRef = doc(db, 'funcionarios', id);
-    const data = {
+    const data: any = {
       id,
       nome: name,
       cargo: role,
       dataAdmissao: new Date().toISOString().split('T')[0]
     };
+
+    if (AUTHORIZED_ROLES.includes(role)) {
+      data.senha = password || 'admin';
+    }
 
     setDoc(docRef, data)
       .catch(async () => {
@@ -92,8 +99,7 @@ export default function EmployeesPage() {
     
     toast({ title: "Sucesso", description: "Funcionário cadastrado." });
     setIsAddDialogOpen(false);
-    setName('');
-    setRole('VIGILANTE');
+    resetForm();
   };
 
   const handleUpdateEmployee = async (e: React.FormEvent) => {
@@ -101,11 +107,17 @@ export default function EmployeesPage() {
     if (!selectedEmployee || !name.trim() || !db) return;
 
     const docRef = doc(db, 'funcionarios', selectedEmployee.id);
-    const data = {
+    const data: any = {
       ...selectedEmployee,
       nome: name,
       cargo: role
     };
+
+    if (AUTHORIZED_ROLES.includes(role)) {
+      data.senha = password;
+    } else {
+      delete data.senha;
+    }
 
     setDoc(docRef, data, { merge: true })
       .catch(async () => {
@@ -171,10 +183,17 @@ export default function EmployeesPage() {
     }
   };
 
+  const resetForm = () => {
+    setName('');
+    setRole('VIGILANTE');
+    setPassword('');
+  };
+
   const openEditDialog = (emp: any) => {
     setSelectedEmployee(emp);
     setName(emp.nome);
     setRole(emp.cargo);
+    setPassword(emp.senha || '');
     setIsEditDialogOpen(true);
   };
 
@@ -206,7 +225,10 @@ export default function EmployeesPage() {
             Carregar Lista (VIGILANTES)
           </Button>
 
-          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+          <Dialog open={isAddDialogOpen} onOpenChange={(open) => {
+            setIsAddDialogOpen(open);
+            if (!open) resetForm();
+          }}>
             <DialogTrigger asChild>
               <Button className="h-12 px-6 bg-[#111827] hover:bg-[#1f2937]">
                 <Plus className="h-4 w-4 mr-2" />
@@ -233,6 +255,22 @@ export default function EmployeesPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                
+                {AUTHORIZED_ROLES.includes(role) && (
+                  <div className="space-y-2 bg-slate-50 p-3 rounded-lg border-2 border-dashed">
+                    <Label className="flex items-center gap-2 text-[10px] font-black uppercase text-header-dark">
+                      <Lock className="h-3 w-3" /> Senha Operacional
+                    </Label>
+                    <Input 
+                      type="password" 
+                      placeholder="Defina a senha para acesso ao portal" 
+                      value={password} 
+                      onChange={(e) => setPassword(e.target.value)} 
+                    />
+                    <p className="text-[9px] text-muted-foreground italic">Cargos de gestão requerem senha para login.</p>
+                  </div>
+                )}
+
                 <DialogFooter><Button type="submit" className="bg-[#111827]">Salvar Registro</Button></DialogFooter>
               </form>
             </DialogContent>
@@ -266,7 +304,12 @@ export default function EmployeesPage() {
                 <TableRow key={emp.id} className="group hover:bg-slate-50 border-b last:border-0">
                   <TableCell className="p-4 text-muted-foreground font-medium">{index + 1}</TableCell>
                   <TableCell className="p-4 font-semibold text-[#111827]">{emp.nome}</TableCell>
-                  <TableCell className="p-4 text-muted-foreground font-medium uppercase text-[11px] tracking-wider">{emp.cargo}</TableCell>
+                  <TableCell className="p-4">
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground font-medium uppercase text-[11px] tracking-wider">{emp.cargo}</span>
+                      {AUTHORIZED_ROLES.includes(emp.cargo) && <Lock className="h-3 w-3 text-slate-400" />}
+                    </div>
+                  </TableCell>
                   <TableCell className="p-4 text-right">
                     <div className="flex justify-end gap-2">
                       <Button 
@@ -303,7 +346,10 @@ export default function EmployeesPage() {
         </div>
       </div>
 
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+      <Dialog open={isEditDialogOpen} onOpenChange={(open) => {
+        setIsEditDialogOpen(open);
+        if (!open) resetForm();
+      }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Editar Funcionário</DialogTitle></DialogHeader>
           <form onSubmit={handleUpdateEmployee} className="space-y-4 py-4">
@@ -324,6 +370,21 @@ export default function EmployeesPage() {
                 </SelectContent>
               </Select>
             </div>
+
+            {AUTHORIZED_ROLES.includes(role) && (
+              <div className="space-y-2 bg-slate-50 p-3 rounded-lg border-2 border-dashed">
+                <Label className="flex items-center gap-2 text-[10px] font-black uppercase text-header-dark">
+                  <Lock className="h-3 w-3" /> Senha Operacional
+                </Label>
+                <Input 
+                  type="password" 
+                  placeholder="Defina a nova senha" 
+                  value={password} 
+                  onChange={(e) => setPassword(e.target.value)} 
+                />
+              </div>
+            )}
+
             <DialogFooter><Button type="submit" className="bg-[#111827]">Atualizar Dados</Button></DialogFooter>
           </form>
         </DialogContent>

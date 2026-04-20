@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, ShieldCheck, Lock, UserCircle, ArrowRight, AlertCircle } from "lucide-react";
 import { useRouter } from 'next/navigation';
-import { doc, setDoc, getDocs, collection, query, where } from 'firebase/firestore';
+import { doc, setDoc, getDocs, collection } from 'firebase/firestore';
 import { toast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
@@ -33,16 +33,10 @@ export default function LoginPage() {
       return;
     }
 
-    if (password !== 'admin') {
-      toast({ variant: "destructive", title: "Senha Incorreta", description: "A senha operacional padrão é 'admin'." });
-      return;
-    }
-    
     setLoading(true);
     
     try {
       // 1. Busca todos os funcionários para validar o nome e o cargo
-      // Nota: Usamos getDocs sem filtro de igualdade total para permitir buscas case-insensitive no JS
       const employeesSnap = await getDocs(collection(db, 'funcionarios'));
       const employees = employeesSnap.docs.map(d => d.data());
       
@@ -50,30 +44,47 @@ export default function LoginPage() {
         emp.nome.trim().toUpperCase() === supervisorName.trim().toUpperCase()
       );
 
-      // Se não houver funcionários no banco, permitimos o primeiro acesso para configuração (Bootstrap)
+      // Se não houver funcionários no banco, permitimos o primeiro acesso para bootstrap com a senha 'admin'
       const isEmptyDB = employees.length === 0;
 
-      if (!isEmptyDB && !foundEmployee) {
-        toast({ 
-          variant: "destructive", 
-          title: "Acesso Negado", 
-          description: "Nome não encontrado no cadastro de funcionários." 
-        });
-        setLoading(false);
-        return;
+      if (!isEmptyDB) {
+        if (!foundEmployee) {
+          toast({ 
+            variant: "destructive", 
+            title: "Acesso Negado", 
+            description: "Nome não encontrado no cadastro de funcionários." 
+          });
+          setLoading(false);
+          return;
+        }
+
+        if (!AUTHORIZED_ROLES.includes(foundEmployee.cargo)) {
+          toast({ 
+            variant: "destructive", 
+            title: "Acesso Restrito", 
+            description: `O cargo de ${foundEmployee.cargo} não possui permissão de acesso à plataforma.` 
+          });
+          setLoading(false);
+          return;
+        }
+
+        // Validação da senha individual (fallback para 'admin' se não houver senha definida)
+        const expectedPassword = foundEmployee.senha || 'admin';
+        if (password !== expectedPassword) {
+          toast({ variant: "destructive", title: "Senha Incorreta", description: "A senha operacional informada está incorreta." });
+          setLoading(false);
+          return;
+        }
+      } else {
+        // Se o banco estiver vazio, permitimos entrar com qualquer nome e senha 'admin' para configurar
+        if (password !== 'admin') {
+          toast({ variant: "destructive", title: "Senha Incorreta", description: "Para o primeiro acesso, utilize a senha 'admin'." });
+          setLoading(false);
+          return;
+        }
       }
 
-      if (!isEmptyDB && foundEmployee && !AUTHORIZED_ROLES.includes(foundEmployee.cargo)) {
-        toast({ 
-          variant: "destructive", 
-          title: "Acesso Restrito", 
-          description: `O cargo de ${foundEmployee.cargo} não possui permissão de acesso à plataforma.` 
-        });
-        setLoading(false);
-        return;
-      }
-
-      // 2. Se validado ou se for o primeiro acesso (banco vazio), cria a role de sessão
+      // 2. Se validado ou se for o primeiro acesso, cria a role de sessão
       const supervisorRef = doc(db, 'roles_supervisor', user.uid);
       await setDoc(supervisorRef, { 
         id: user.uid, 
@@ -85,7 +96,7 @@ export default function LoginPage() {
 
       toast({
         title: "Acesso Autorizado",
-        description: `Bem-vindo ao sistema de gestão!`,
+        description: `Bem-vindo, ${foundEmployee?.nome || supervisorName}!`,
       });
 
       setTimeout(() => {
@@ -171,10 +182,10 @@ export default function LoginPage() {
         <CardFooter className="bg-slate-50 border-t justify-center py-6 rounded-b-lg">
           <div className="text-center space-y-1">
             <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-              Senha Padrão: <span className="text-header-dark underline">admin</span>
+              Identifique-se para liberar as funcionalidades
             </p>
             <p className="text-[8px] font-bold text-slate-300 uppercase">
-              Vigilância Patrimonial • Gestão v2.1
+              Vigilância Patrimonial • Gestão v2.2
             </p>
           </div>
         </CardFooter>
