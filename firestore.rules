@@ -42,6 +42,11 @@ service cloud.firestore {
       allow write: if isManagement();
     }
 
+    match /configuracoes/{id} {
+      allow read: if isSignedIn();
+      allow write: if isManagement();
+    }
+
     match /roles_supervisor/{uid} {
       allow read: if isSignedIn();
       allow create, update: if isSignedIn() && request.auth.uid == uid;
@@ -56,11 +61,6 @@ service cloud.firestore {
     match /logs/{id} {
       allow read: if isAdmin();
       allow create: if isSignedIn();
-    }
-
-    // Regra Global de Leitura: Qualquer usuário logado pode ler tabelas principais
-    match /{document=**} {
-      allow read: if isSignedIn();
     }
   }
 }

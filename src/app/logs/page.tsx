@@ -23,16 +23,17 @@ export default function AuditLogsPage() {
   
   const { data: supervisorRole, isLoading: loadingRole } = useDoc(supervisorRef);
 
+  const isSuperAdmin = supervisorRole?.funcionarioId === 'ROOT_ADMIN';
+
   const logsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    // CRITICAL: Only query logs if the user is confirmed as SuperAdmin to avoid permission errors
+    if (!db || !isSuperAdmin) return null;
     return collection(db, 'logs');
-  }, [db]);
+  }, [db, isSuperAdmin]);
   
   const { data: logs, isLoading: loadingLogs } = useCollection(logsQuery);
 
-  const isSuperAdmin = supervisorRole?.funcionarioId === 'ROOT_ADMIN';
-
-  if (loadingRole || loadingLogs) {
+  if (loadingRole || (isSuperAdmin && loadingLogs)) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

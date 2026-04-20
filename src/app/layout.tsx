@@ -67,13 +67,13 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   // Bloqueio de hidratação
   if (!mounted) return null;
 
-  // Página de login é SEMPRE liberada imediatamente
+  // Página de login é SEMPRE liberada imediatamente para evitar travas no logon
   if (isLoginPage) return <>{children}</>;
 
-  // Para as demais páginas, enquanto estiver validando, mostra loading
+  // Enquanto estiver validando estado inicial ou papel, mostra loading
   if (isUserLoading || loadingRole) return <LoadingScreen />;
 
-  // Se não tem role, segura no loading até o push completar
+  // Se não tem papel de supervisor e não é a página de login, espera o redirecionamento
   if (!supervisorRole) return <LoadingScreen />;
 
   // Se chegou aqui, está autorizado
