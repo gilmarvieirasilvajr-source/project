@@ -57,6 +57,7 @@ export default function EmployeesPage() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isContratoDialogOpen, setIsContratoDialogOpen] = useState(false);
+  const [isBootstrapping, setIsBootstrapping] = useState(false);
   
   const [selectedEmployee, setSelectedEmployee] = useState<any>(null);
   const [employeeToDelete, setEmployeeToDelete] = useState<string | null>(null);
@@ -169,7 +170,7 @@ export default function EmployeesPage() {
     const docRef = doc(db, 'funcionarios', employeeToDelete);
     deleteDoc(docRef)
       .then(() => {
-        logAction(db, supervisorRole?.name || 'Sistema', 'EXCLUIR FUNCIONARIO', `Removeu ${selectedEmployee?.nome} do banco de dados.`);
+        logAction(db, supervisorRole?.name || 'Sistema', 'EXCLUIR FUNCIONARIO', `Removeu um funcionário do banco de dados.`);
         toast({ variant: "destructive", title: "Funcionário Excluído" });
       })
       .catch(async () => {
@@ -194,6 +195,29 @@ export default function EmployeesPage() {
         setIsContratoDialogOpen(false);
       })
       .finally(() => setIsSavingContrato(false));
+  };
+
+  const bootstrapEmployees = async () => {
+    if (!db) return;
+    setIsBootstrapping(true);
+    const batch = writeBatch(db);
+    try {
+      INITIAL_EMPLOYEES_DATA.forEach(emp => {
+        const id = emp.nome.toLowerCase().replace(/\s/g, '_') + '_' + Math.random().toString(36).substr(2, 4);
+        const docRef = doc(db, 'funcionarios', id);
+        batch.set(docRef, {
+          ...emp,
+          id,
+          dataAdmissao: new Date().toISOString().split('T')[0]
+        });
+      });
+      await batch.commit();
+      toast({ title: "Importação Finalizada", description: "Base de dados populada para testes." });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Erro na Carga" });
+    } finally {
+      setIsBootstrapping(false);
+    }
   };
 
   const resetForm = () => {
@@ -228,6 +252,16 @@ export default function EmployeesPage() {
         </div>
 
         <div className="flex gap-3">
+          <Button 
+            variant="ghost" 
+            onClick={bootstrapEmployees} 
+            disabled={isBootstrapping}
+            className="text-[10px] uppercase font-bold border-2 border-dashed"
+          >
+            {isBootstrapping ? <Loader2 className="animate-spin mr-2" /> : <Database className="h-4 w-4 mr-2" />}
+            Carga de Teste
+          </Button>
+
           <Dialog open={isContratoDialogOpen} onOpenChange={setIsContratoDialogOpen}>
             <DialogTrigger asChild>
               <Button variant="outline" className="h-12 px-6 border-2 font-bold">
