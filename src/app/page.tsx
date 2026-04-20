@@ -28,14 +28,7 @@ export default function Home() {
             </div>
           </div>
         </div>
-        <div className="space-y-2">
-          <h1 className="text-5xl font-black tracking-tighter text-header-dark uppercase">
-            Gestão Operacional
-          </h1>
-          <div className="bg-header-dark text-white inline-block px-4 py-1 rounded text-lg font-bold uppercase">
-            Unidade Centro - PB
-          </div>
-        </div>
+        
         <p className="text-muted-foreground text-lg max-w-2xl mx-auto font-medium">
           Controle centralizado de escalas, produtividade e custos da Proteger Segurança Patrimonial.
         </p>

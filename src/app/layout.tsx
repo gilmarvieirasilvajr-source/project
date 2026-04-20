@@ -1,3 +1,4 @@
+
 'use client';
 
 import './globals.css';
@@ -41,7 +42,7 @@ function LayoutContent({ children, isAuthorized, isLoginPage }: { children: Reac
         <header className="flex h-14 items-center gap-4 border-b bg-white px-4 print:hidden sticky top-0 z-50">
           <SidebarTrigger />
           <div className="flex-1 font-black text-lg text-header-dark uppercase tracking-tighter">
-            Gestão Operacional
+            PROTEGER
           </div>
         </header>
         <main className="p-4 md:p-6 lg:p-8 flex-1">
