@@ -1,7 +1,8 @@
+
 'use client';
 
 import React, { useState } from 'react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
 import { collection, doc, writeBatch, setDoc, deleteDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -37,9 +38,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Plus, Pencil, Trash2, Loader2, Search, Database, MapPin } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { logAction } from '@/firebase/logging';
 
 export default function PostsPage() {
   const db = useFirestore();
+  const { user } = useUser();
   const [searchTerm, setSearchTerm] = useState('');
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -50,6 +53,12 @@ export default function PostsPage() {
   
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+
+  const supervisorRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'roles_supervisor', user.uid);
+  }, [db, user]);
+  const { data: supervisorRole } = useDoc(supervisorRef);
 
   const postosQuery = useMemoFirebase(() => collection(db, 'postos'), [db]);
   const { data: postos, isLoading } = useCollection(postosQuery);
@@ -72,6 +81,13 @@ export default function PostsPage() {
     };
 
     setDoc(docRef, data)
+      .then(() => {
+        logAction(db, supervisorRole?.name || 'Sistema', 'CADASTRAR POSTO', `Cadastrou o posto: ${name}`);
+        toast({ title: "Sucesso", description: "Posto cadastrado com sucesso." });
+        setIsAddDialogOpen(false);
+        setName('');
+        setDescription('');
+      })
       .catch(async () => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: docRef.path,
@@ -79,11 +95,6 @@ export default function PostsPage() {
           requestResourceData: data
         }));
       });
-    
-    toast({ title: "Sucesso", description: "Posto cadastrado com sucesso." });
-    setIsAddDialogOpen(false);
-    setName('');
-    setDescription('');
   };
 
   const handleUpdatePost = async (e: React.FormEvent) => {
@@ -98,6 +109,11 @@ export default function PostsPage() {
     };
 
     setDoc(docRef, data, { merge: true })
+      .then(() => {
+        logAction(db, supervisorRole?.name || 'Sistema', 'ALTERAR POSTO', `Alterou o posto: ${name}`);
+        toast({ title: "Sucesso", description: "Posto atualizado." });
+        setIsEditDialogOpen(false);
+      })
       .catch(async () => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: docRef.path,
@@ -105,9 +121,6 @@ export default function PostsPage() {
           requestResourceData: data
         }));
       });
-    
-    toast({ title: "Sucesso", description: "Posto atualizado." });
-    setIsEditDialogOpen(false);
   };
 
   const confirmDeletePost = (id: string) => {
@@ -119,20 +132,23 @@ export default function PostsPage() {
     if (!db || !postToDelete) return;
     
     const docRef = doc(db, 'postos', postToDelete);
+    const postName = postos?.find(p => p.id === postToDelete)?.nome;
     
     deleteDoc(docRef)
+      .then(() => {
+        logAction(db, supervisorRole?.name || 'Sistema', 'EXCLUIR POSTO', `Removeu o posto: ${postName || postToDelete}`);
+        toast({ 
+          variant: "destructive",
+          title: "Posto Excluído", 
+          description: "O registro foi removido com sucesso." 
+        });
+      })
       .catch(async () => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: docRef.path,
           operation: 'delete'
         }));
       });
-    
-    toast({ 
-      variant: "destructive",
-      title: "Posto Excluído", 
-      description: "O registro foi removido com sucesso." 
-    });
     
     setIsDeleteDialogOpen(false);
     setPostToDelete(null);
@@ -150,6 +166,7 @@ export default function PostsPage() {
         }, { merge: true });
       });
       await batch.commit();
+      logAction(db, supervisorRole?.name || 'Sistema', 'CARGA PADRÃO POSTOS', `Realizou a carga inicial de postos.`);
       toast({ title: "Importação Concluída", description: "Postos carregados com sucesso." });
     } catch (e) {
       toast({ variant: "destructive", title: "Erro na Importação", description: "Não foi possível carregar a lista." });

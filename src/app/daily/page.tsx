@@ -23,6 +23,7 @@ import { toast } from "@/hooks/use-toast";
 import { INITIAL_POSTOS_DATA } from '@/lib/mock-data';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { logAction } from '@/firebase/logging';
 
 export default function DailyLaunchPage() {
   const { user } = useUser();
@@ -75,9 +76,13 @@ export default function DailyLaunchPage() {
     const docRef = doc(db, 'escalasDiarias', docId);
 
     if (employeeId === 'NONE') {
-      deleteDoc(docRef).catch(async () => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' }));
-      });
+      deleteDoc(docRef)
+        .then(() => {
+          logAction(db, supervisorName || 'Supervisor', 'REMOVER ESCALA', `Removeu escala do posto ${postoId} (${periodo}) em ${selectedDate}`);
+        })
+        .catch(async () => {
+          errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' }));
+        });
       return;
     }
 
@@ -99,9 +104,13 @@ export default function DailyLaunchPage() {
       updatedAt: new Date().toISOString()
     };
 
-    setDoc(docRef, data, { merge: true }).catch(async () => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'write', requestResourceData: data }));
-    });
+    setDoc(docRef, data, { merge: true })
+      .then(() => {
+        logAction(db, supervisorName || 'Supervisor', 'LANÇAR ESCALA', `Escalou ${employees?.find(e => e.id === employeeId)?.nome} no posto ${postoId} (${periodo}) em ${selectedDate}`);
+      })
+      .catch(async () => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'write', requestResourceData: data }));
+      });
     
     toast({ title: jaTem ? "Extra Lançado" : "Escala Atualizada" });
   };
@@ -115,6 +124,7 @@ export default function DailyLaunchPage() {
 
     setDoc(docRef, data)
       .then(() => {
+        logAction(db, supervisorName || 'Supervisor', 'CADASTRAR POSTO', `Criou novo posto: ${newPostName}`);
         toast({ title: "Sucesso", description: "Posto cadastrado." });
         setIsAddPostDialogOpen(false);
         setNewPostName('');
@@ -161,6 +171,7 @@ export default function DailyLaunchPage() {
     const batch = writeBatch(db);
     INITIAL_POSTOS_DATA.forEach(p => batch.set(doc(db, 'postos', p.id), p));
     await batch.commit();
+    logAction(db, supervisorName || 'Sistema', 'CARGA PADRÃO POSTOS', `Realizou a carga inicial de postos.`);
     toast({ title: "Postos Carregados" });
   };
 
