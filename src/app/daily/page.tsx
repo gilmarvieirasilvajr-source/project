@@ -15,7 +15,7 @@ import {
   DialogTrigger,
   DialogFooter
 } from "@/components/ui/dialog";
-import { Loader2, Pin, Database, ClipboardList, Plus, MapPin } from "lucide-react";
+import { Loader2, Pin, Database, ClipboardList, Plus, MapPin, Share2 } from "lucide-react";
 import { format, isValid } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
@@ -114,6 +114,33 @@ export default function DailyLaunchPage() {
       .finally(() => setIsSavingPost(false));
   };
 
+  const handleShareWhatsApp = () => {
+    if (!postos || !dayEntries || !displayDate || !isValid(displayDate)) {
+      toast({ variant: "destructive", title: "Erro", description: "Preencha a data e os postos antes de compartilhar." });
+      return;
+    }
+
+    let text = `*ESCALA DIÁRIA ${format(displayDate, "dd/MM/yyyy", { locale: ptBR })} (${format(displayDate, "EEEE", { locale: ptBR }).toUpperCase()})*\n`;
+    text += `Supervisor: _${supervisorName || "Não informado"}_\n\n`;
+
+    const sortedP = [...postos].sort((a, b) => a.nome.localeCompare(b.nome));
+    
+    sortedP.forEach(p => {
+      const dayE = dayEntries.find(e => e.postoId === p.id && e.periodo === 'DIA');
+      const nightE = dayEntries.find(e => e.postoId === p.id && e.periodo === 'NOITE');
+      
+      const dayName = employees?.find(e => e.id === dayE?.funcionarioId)?.nome || "VAGO";
+      const nightName = employees?.find(e => e.id === nightE?.funcionarioId)?.nome || "VAGO";
+
+      text += `*${p.nome.toUpperCase()}*\n`;
+      text += `☀️ DIA: ${dayName}${dayE?.tipoTurnoId === 'EXTRA' ? ' (EXTRA)' : ''}\n`;
+      text += `🌙 NOITE: ${nightName}${nightE?.tipoTurnoId === 'EXTRA' ? ' (EXTRA)' : ''}\n\n`;
+    });
+
+    const encodedText = encodeURIComponent(text);
+    window.open(`https://api.whatsapp.com/send?text=${encodedText}`, '_blank');
+  };
+
   const bootstrapPostos = async () => {
     if (!db) return;
     const batch = writeBatch(db);
@@ -133,7 +160,6 @@ export default function DailyLaunchPage() {
   const sortedPostos = postos?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
   const sortedEmployees = employees?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
   
-  // Garantir que a data é válida antes de tentar formatar
   const displayDate = selectedDate ? new Date(selectedDate + 'T12:00:00') : null;
   const isDateReady = displayDate && isValid(displayDate);
 
@@ -146,6 +172,9 @@ export default function DailyLaunchPage() {
             Lançamento Diário
           </h1>
           <div className="flex gap-2">
+            <Button onClick={handleShareWhatsApp} variant="outline" size="sm" className="font-bold border-2 text-green-600 border-green-200 hover:bg-green-50">
+              <Share2 className="h-4 w-4 mr-2" /> WHATSAPP
+            </Button>
             <Dialog open={isAddPostDialogOpen} onOpenChange={setIsAddPostDialogOpen}>
               <DialogTrigger asChild>
                 <Button variant="outline" size="sm" className="font-bold border-2">
