@@ -38,6 +38,7 @@ export default function LoginPage() {
     }
 
     const nameUpper = supervisorName.trim().toUpperCase();
+    const pwd = password.trim();
 
     if (!nameUpper) {
       toast({ variant: "destructive", title: "Erro", description: "Por favor, informe seu nome." });
@@ -48,10 +49,11 @@ export default function LoginPage() {
     
     try {
       // 1. Verificação do Usuário Padrão (Override)
-      if (nameUpper === 'ADMIN' && password === 'admin') {
+      if (nameUpper === 'ADMIN' && pwd === 'admin') {
         const supervisorRef = doc(db, 'roles_supervisor', user.uid);
         const adminRef = doc(db, 'roles_admin', user.uid);
         
+        // Grava as roles primeiro para garantir a permissão
         await setDoc(supervisorRef, { 
           id: user.uid, 
           role: 'ADMINISTRACAO',
@@ -77,9 +79,7 @@ export default function LoginPage() {
         emp.nome.trim().toUpperCase() === nameUpper
       );
 
-      const isEmptyDB = employees.length === 0;
-
-      if (!isEmptyDB) {
+      if (employees.length > 0) {
         if (!foundEmployee) {
           toast({ 
             variant: "destructive", 
@@ -101,7 +101,7 @@ export default function LoginPage() {
         }
 
         const expectedPassword = foundEmployee.senha || 'admin';
-        if (password !== expectedPassword) {
+        if (pwd !== expectedPassword) {
           toast({ variant: "destructive", title: "Senha Incorreta", description: "A senha operacional informada está incorreta." });
           setLoading(false);
           return;
@@ -134,12 +134,12 @@ export default function LoginPage() {
       });
 
       router.push('/');
-    } catch (error) {
-      console.error(error);
+    } catch (error: any) {
+      console.error("Login Error:", error);
       toast({
         variant: "destructive",
-        title: "Erro de Conexão",
-        description: "Não foi possível validar seu acesso. Verifique sua conexão.",
+        title: "Erro de Permissão",
+        description: error.message || "Não foi possível validar seu acesso. Verifique sua conexão.",
       });
       setLoading(false);
     }
