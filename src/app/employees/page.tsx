@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useCollection, useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
 import { collection, doc, writeBatch, setDoc, deleteDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -84,11 +84,15 @@ export default function EmployeesPage() {
   const contratosQuery = useMemoFirebase(() => collection(db, 'contratos'), [db]);
   const { data: contratos, isLoading: isLoadingContratos } = useCollection(contratosQuery);
 
-  const sortedEmployees = employees?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
-  const filteredEmployees = sortedEmployees.filter(emp => 
-    emp.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    emp.cargo.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredEmployees = useMemo(() => {
+    if (!employees) return [];
+    return [...employees]
+      .sort((a, b) => a.nome.localeCompare(b.nome))
+      .filter(emp => 
+        emp.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        emp.cargo.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+  }, [employees, searchTerm]);
 
   const handleAddEmployee = async (e: React.FormEvent) => {
     e.preventDefault();

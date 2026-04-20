@@ -1,6 +1,7 @@
+
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, setDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,14 @@ export default function DailyLaunchPage() {
   }, [db, selectedDate]);
   const { data: dayEntries, isLoading: loadingEntries } = useCollection(escalasDiaQuery);
 
+  const sortedPostos = useMemo(() => {
+    return postos?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
+  }, [postos]);
+
+  const sortedEmployees = useMemo(() => {
+    return employees?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
+  }, [employees]);
+
   const handleAssignmentChange = (postoId: string, periodo: 'DIA' | 'NOITE', employeeId: string) => {
     if (!db) return;
     const docId = `${postoId}_${selectedDate}_${periodo}`;
@@ -114,18 +123,24 @@ export default function DailyLaunchPage() {
       .finally(() => setIsSavingPost(false));
   };
 
+  const displayDate = useMemo(() => {
+    return selectedDate ? new Date(selectedDate + 'T12:00:00') : null;
+  }, [selectedDate]);
+
+  const isDateReady = useMemo(() => {
+    return displayDate && isValid(displayDate);
+  }, [displayDate]);
+
   const handleShareWhatsApp = () => {
-    if (!postos || !dayEntries || !displayDate || !isValid(displayDate)) {
+    if (!sortedPostos || !dayEntries || !displayDate || !isValid(displayDate)) {
       toast({ variant: "destructive", title: "Erro", description: "Preencha a data e os postos antes de compartilhar." });
       return;
     }
 
     let text = `*ESCALA DIÁRIA ${format(displayDate, "dd/MM/yyyy", { locale: ptBR })} (${format(displayDate, "EEEE", { locale: ptBR }).toUpperCase()})*\n`;
     text += `Supervisor: _${supervisorName || "Não informado"}_\n\n`;
-
-    const sortedP = [...postos].sort((a, b) => a.nome.localeCompare(b.nome));
     
-    sortedP.forEach(p => {
+    sortedPostos.forEach(p => {
       const dayE = dayEntries.find(e => e.postoId === p.id && e.periodo === 'DIA');
       const nightE = dayEntries.find(e => e.postoId === p.id && e.periodo === 'NOITE');
       
@@ -156,12 +171,6 @@ export default function DailyLaunchPage() {
       </div>
     );
   }
-
-  const sortedPostos = postos?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
-  const sortedEmployees = employees?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
-  
-  const displayDate = selectedDate ? new Date(selectedDate + 'T12:00:00') : null;
-  const isDateReady = displayDate && isValid(displayDate);
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto pb-12">
@@ -222,7 +231,7 @@ export default function DailyLaunchPage() {
         <div className="bg-slate-50 border-b-2 p-4 text-center">
           <h2 className="text-sm font-black uppercase">
             {isDateReady ? (
-              `*ESCALA DIÁRIA ${format(displayDate, "dd/MM/yyyy", { locale: ptBR })} (${format(displayDate, "EEEE", { locale: ptBR }).toUpperCase()})*`
+              `*ESCALA DIÁRIA ${format(displayDate!, "dd/MM/yyyy", { locale: ptBR })} (${format(displayDate!, "EEEE", { locale: ptBR }).toUpperCase()})*`
             ) : (
               "*AGUARDANDO DATA...*"
             )}

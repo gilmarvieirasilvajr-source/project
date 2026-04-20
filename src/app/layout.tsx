@@ -26,6 +26,34 @@ function LoadingScreen() {
   );
 }
 
+function LayoutContent({ children, isAuthorized, isLoginPage }: { children: React.ReactNode, isAuthorized: boolean, isLoginPage: boolean }) {
+  if (isLoginPage) {
+    return <main className="min-h-screen flex items-center justify-center bg-white">{children}</main>;
+  }
+
+  if (!isAuthorized) {
+    return <LoadingScreen />;
+  }
+
+  return (
+    <SidebarProvider>
+      <SidebarNav />
+      <SidebarInset>
+        <header className="flex h-14 items-center gap-4 border-b bg-white px-4 print:hidden sticky top-0 z-50">
+          <SidebarTrigger />
+          <div className="flex-1 font-black text-lg text-header-dark uppercase tracking-tighter">
+            Gestão Operacional
+          </div>
+        </header>
+        <main className="p-4 md:p-6 lg:p-8 flex-1">
+          {children}
+        </main>
+      </SidebarInset>
+      <Toaster />
+    </SidebarProvider>
+  );
+}
+
 function AuthBarrier({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
@@ -40,14 +68,12 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
 
   const isLoginPage = pathname === '/login';
 
-  // Login anônimo automático para garantir contexto de segurança básico
   useEffect(() => {
     if (mounted && !isUserLoading && !user && auth) {
       initiateAnonymousSignIn(auth);
     }
   }, [user, isUserLoading, auth, mounted]);
 
-  // Consulta se o UID atual tem autorização de supervisor
   const supervisorRef = useMemoFirebase(() => {
     if (!db || !user) return null;
     return doc(db, 'roles_supervisor', user.uid);
@@ -55,7 +81,6 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   
   const { data: supervisorRole, isLoading: loadingRole } = useDoc(supervisorRef);
 
-  // Redirecionamento centralizado
   useEffect(() => {
     if (mounted && !isUserLoading && !loadingRole && !isLoginPage) {
       if (!user || !supervisorRole) {
@@ -64,20 +89,15 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
     }
   }, [user, isUserLoading, loadingRole, supervisorRole, isLoginPage, router, mounted]);
 
-  // Bloqueio de hidratação
   if (!mounted) return null;
 
-  // Página de login é SEMPRE liberada imediatamente para evitar travas no logon
-  if (isLoginPage) return <>{children}</>;
+  const isAuthorized = !!supervisorRole;
 
-  // Enquanto estiver validando estado inicial ou papel, mostra loading
-  if (isUserLoading || loadingRole) return <LoadingScreen />;
-
-  // Se não tem papel de supervisor e não é a página de login, espera o redirecionamento
-  if (!supervisorRole) return <LoadingScreen />;
-
-  // Se chegou aqui, está autorizado
-  return <>{children}</>;
+  return (
+    <LayoutContent isAuthorized={isAuthorized} isLoginPage={isLoginPage}>
+      {children}
+    </LayoutContent>
+  );
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -91,21 +111,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-body antialiased bg-white text-slate-900">
         <FirebaseClientProvider>
           <AuthBarrier>
-            <SidebarProvider>
-              <SidebarNav />
-              <SidebarInset>
-                <header className="flex h-14 items-center gap-4 border-b bg-white px-4 print:hidden sticky top-0 z-50">
-                  <SidebarTrigger />
-                  <div className="flex-1 font-black text-lg text-header-dark uppercase tracking-tighter">
-                    Gestão Operacional
-                  </div>
-                </header>
-                <main className="p-4 md:p-6 lg:p-8 flex-1">
-                  {children}
-                </main>
-              </SidebarInset>
-              <Toaster />
-            </SidebarProvider>
+            {children}
           </AuthBarrier>
         </FirebaseClientProvider>
       </body>
