@@ -1,3 +1,4 @@
+
 'use client';
 
 import './globals.css';
@@ -8,7 +9,7 @@ import { FirebaseClientProvider } from "@/firebase/client-provider";
 import { useUser, useAuth, initiateAnonymousSignIn, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { useEffect, useState } from "react";
 import { doc } from "firebase/firestore";
-import { Loader2 } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 
 function AuthBarrier({ children }: { children: React.ReactNode }) {
@@ -28,8 +29,9 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   
   const { data: supervisorRole, isLoading: loadingRole } = useDoc(supervisorRef);
 
-  const isProtectedPath = pathname === '/daily';
   const isLoginPage = pathname === '/login';
+  // Agora protegemos todas as páginas exceto a de login
+  const isProtectedPath = !isLoginPage;
 
   useEffect(() => {
     if (mounted && !isUserLoading && !user && !isLoginPage) {
@@ -38,18 +40,25 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   }, [user, isUserLoading, auth, isLoginPage, mounted]);
 
   useEffect(() => {
+    // Redireciona para login se o usuário tentar acessar área restrita sem papel de supervisor
     if (mounted && !isUserLoading && !loadingRole && user && isProtectedPath && !supervisorRole) {
       router.push('/login');
     }
   }, [user, isUserLoading, loadingRole, supervisorRole, isProtectedPath, router, mounted]);
 
-  if (!mounted) return <div className="min-h-screen bg-background" />;
+  if (!mounted) return <div className="min-h-screen bg-white" />;
 
+  // Se estiver carregando auth ou papel em uma rota protegida, mostra loader centralizado
   if (isProtectedPath && (isUserLoading || loadingRole)) {
     return (
-      <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Sincronizando...</p>
+      <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-white">
+        <div className="relative">
+          <Loader2 className="h-12 w-12 animate-spin text-header-dark" />
+          <Lock className="h-4 w-4 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-header-dark" />
+        </div>
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-header-dark animate-pulse">
+          Validando Acesso
+        </p>
       </div>
     );
   }
@@ -65,13 +74,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
       </head>
-      <body className="font-body antialiased bg-background text-slate-900">
+      <body className="font-body antialiased bg-white text-slate-900">
         <FirebaseClientProvider>
           <AuthBarrier>
             <SidebarProvider>
               <SidebarNav />
               <SidebarInset>
-                <header className="flex h-14 items-center gap-4 border-b bg-background px-4 print:hidden sticky top-0 z-50">
+                <header className="flex h-14 items-center gap-4 border-b bg-white px-4 print:hidden sticky top-0 z-50">
                   <SidebarTrigger />
                   <div className="flex-1 font-black text-lg text-header-dark uppercase tracking-tighter">
                     Gestão Operacional
