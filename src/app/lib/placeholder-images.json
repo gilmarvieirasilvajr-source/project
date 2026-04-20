@@ -3,9 +3,9 @@
   "placeholderImages": [
     {
       "id": "app-logo",
-      "description": "Logo Proteger Segurança Patrimonial",
-      "imageUrl": "https://picsum.photos/seed/proteger-v2/400/300",
-      "imageHint": "security emblem"
+      "description": "Logo Proteger Segurança Patrimonial - Amarelo e Azul",
+      "imageUrl": "https://picsum.photos/seed/proteger-official-logo/600/400",
+      "imageHint": "security logo"
     }
   ]
 }

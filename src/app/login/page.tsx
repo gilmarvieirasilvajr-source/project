@@ -52,12 +52,10 @@ export default function LoginPage() {
     setLoading(true);
     
     try {
-      // 1. Verificação do Usuário Padrão (Override)
       if (nameUpper === 'ADMIN' && pwd === 'admin') {
         const supervisorRef = doc(db, 'roles_supervisor', user.uid);
         const adminRef = doc(db, 'roles_admin', user.uid);
         
-        // Grava as roles primeiro para garantir a permissão
         await setDoc(supervisorRef, { 
           id: user.uid, 
           role: 'ADMINISTRACAO',
@@ -75,7 +73,6 @@ export default function LoginPage() {
         return;
       }
 
-      // 2. Busca todos os funcionários para validar o acesso normal
       const employeesSnap = await getDocs(collection(db, 'funcionarios'));
       const employees = employeesSnap.docs.map(d => d.data());
       
@@ -120,7 +117,6 @@ export default function LoginPage() {
         return;
       }
 
-      // 3. Cria a role de sessão para o funcionário encontrado
       const supervisorRef = doc(db, 'roles_supervisor', user.uid);
       await setDoc(supervisorRef, { 
         id: user.uid, 
@@ -154,7 +150,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md border-2 shadow-2xl">
         <CardHeader className="space-y-1 text-center border-b bg-slate-50/50 rounded-t-lg pb-8">
           <div className="flex justify-center mb-4">
-            <div className="relative h-24 w-32">
+            <div className="relative h-32 w-48">
               {logo ? (
                 <Image 
                   src={logo.imageUrl} 
