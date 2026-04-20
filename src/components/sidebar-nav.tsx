@@ -16,7 +16,8 @@ import {
   LogOut,
   LogIn,
   ShieldCheck,
-  Wallet
+  Wallet,
+  History
 } from "lucide-react"
 
 import {
@@ -31,6 +32,7 @@ import {
 } from "@/components/ui/sidebar"
 import { Button } from "./ui/button"
 import { toast } from "@/hooks/use-toast"
+import { logAction } from "@/firebase/logging"
 
 const menuItems = [
   { icon: ClipboardList, label: "Lançamento Diário", href: "/daily" },
@@ -55,13 +57,19 @@ export function SidebarNav() {
   }, [db, user]);
   
   const { data: supervisorRole } = useDoc(supervisorRef);
+  const isSuperAdmin = supervisorRole?.funcionarioId === 'ROOT_ADMIN';
 
   const handleLogout = async () => {
     if (!db || !user) return;
     
+    logAction(db, supervisorRole?.name || 'Sessão', 'LOGOUT', 'Usuário encerrou a sessão.');
+
     // Remove a role de supervisor do Firestore para "deslogar"
     const docRef = doc(db, 'roles_supervisor', user.uid);
+    const adminRef = doc(db, 'roles_admin', user.uid);
+    
     await deleteDoc(docRef);
+    if (isSuperAdmin) await deleteDoc(adminRef);
     
     toast({
       title: "Sessão Encerrada",
@@ -101,6 +109,21 @@ export function SidebarNav() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
+          
+          {isSuperAdmin && (
+            <SidebarMenuItem>
+              <SidebarMenuButton 
+                asChild 
+                isActive={pathname === '/logs'}
+                className="py-6 px-4 rounded-lg hover:bg-slate-100 data-[active=true]:bg-amber-600 data-[active=true]:text-white transition-all duration-200"
+              >
+                <Link href="/logs" className="flex items-center gap-3">
+                  <History className="h-5 w-5" />
+                  <span className="font-semibold text-sm">Auditoria (Admin)</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter className="p-4 border-t">

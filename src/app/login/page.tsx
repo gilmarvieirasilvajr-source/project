@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { doc, setDoc, getDocs, collection } from 'firebase/firestore';
 import { toast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { logAction } from '@/firebase/logging';
 
 export default function LoginPage() {
   const { user } = useUser();
@@ -49,6 +50,8 @@ export default function LoginPage() {
       // 1. Verificação do Usuário Padrão (Override)
       if (nameUpper === 'ADMIN' && password === 'admin') {
         const supervisorRef = doc(db, 'roles_supervisor', user.uid);
+        const adminRef = doc(db, 'roles_admin', user.uid);
+        
         await setDoc(supervisorRef, { 
           id: user.uid, 
           role: 'ADMINISTRACAO',
@@ -57,6 +60,10 @@ export default function LoginPage() {
           lastLogin: new Date().toISOString()
         }, { merge: true });
 
+        await setDoc(adminRef, { id: user.uid }, { merge: true });
+
+        logAction(db, 'ADMINISTRADOR PADRÃO', 'LOGIN', 'Acesso super-usuário realizado.');
+        
         toast({ title: "Acesso Autorizado", description: "Bem-vindo, Administrador!" });
         router.push('/');
         return;
@@ -93,7 +100,6 @@ export default function LoginPage() {
           return;
         }
 
-        // Validação da senha individual (fallback para 'admin' se não houver senha definida)
         const expectedPassword = foundEmployee.senha || 'admin';
         if (password !== expectedPassword) {
           toast({ variant: "destructive", title: "Senha Incorreta", description: "A senha operacional informada está incorreta." });
@@ -101,7 +107,6 @@ export default function LoginPage() {
           return;
         }
       } else {
-        // Se o banco estiver vazio e não for o admin/admin hardcoded
         toast({ 
           variant: "destructive", 
           title: "Banco Vazio", 
@@ -120,6 +125,8 @@ export default function LoginPage() {
         funcionarioId: foundEmployee?.id,
         lastLogin: new Date().toISOString()
       }, { merge: true });
+
+      logAction(db, foundEmployee?.nome, 'LOGIN', `Acesso realizado como ${foundEmployee?.cargo}.`);
 
       toast({
         title: "Acesso Autorizado",

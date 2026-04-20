@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
 import { collection, doc, writeBatch, setDoc, deleteDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -45,11 +45,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Plus, Pencil, Trash2, Loader2, Search, Database, Lock } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { logAction } from '@/firebase/logging';
 
 const AUTHORIZED_ROLES = ['SUPERVISOR', 'ADMINISTRACAO', 'DIRETOR'];
 
 export default function EmployeesPage() {
   const db = useFirestore();
+  const { user } = useUser();
   const [searchTerm, setSearchTerm] = useState('');
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -61,6 +63,12 @@ export default function EmployeesPage() {
   const [name, setName] = useState('');
   const [role, setRole] = useState('VIGILANTE');
   const [password, setPassword] = useState('');
+
+  const supervisorRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'roles_supervisor', user.uid);
+  }, [db, user]);
+  const { data: supervisorRole } = useDoc(supervisorRef);
 
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees, isLoading } = useCollection(funcionariosQuery);
@@ -89,6 +97,9 @@ export default function EmployeesPage() {
     }
 
     setDoc(docRef, data)
+      .then(() => {
+        logAction(db, supervisorRole?.name || 'Sistema', 'CADASTRAR FUNCIONARIO', `Cadastrou ${name} (${role})`);
+      })
       .catch(async () => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: docRef.path,
@@ -120,6 +131,9 @@ export default function EmployeesPage() {
     }
 
     setDoc(docRef, data, { merge: true })
+      .then(() => {
+        logAction(db, supervisorRole?.name || 'Sistema', 'ALTERAR FUNCIONARIO', `Alterou dados de ${name}`);
+      })
       .catch(async () => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: docRef.path,
@@ -132,8 +146,9 @@ export default function EmployeesPage() {
     setIsEditDialogOpen(false);
   };
 
-  const confirmDeleteEmployee = (id: string) => {
-    setEmployeeToDelete(id);
+  const confirmDeleteEmployee = (emp: any) => {
+    setEmployeeToDelete(emp.id);
+    setSelectedEmployee(emp);
     setIsDeleteDialogOpen(true);
   };
 
@@ -143,6 +158,9 @@ export default function EmployeesPage() {
     const docRef = doc(db, 'funcionarios', employeeToDelete);
     
     deleteDoc(docRef)
+      .then(() => {
+        logAction(db, supervisorRole?.name || 'Sistema', 'EXCLUIR FUNCIONARIO', `Removeu ${selectedEmployee?.nome} do banco de dados.`);
+      })
       .catch(async () => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: docRef.path,
@@ -170,11 +188,12 @@ export default function EmployeesPage() {
         batch.set(doc(db, 'funcionarios', id), {
           id,
           nome: empData.nome,
-          cargo: "VIGILANTE",
+          cargo: empData.cargo || "VIGILANTE",
           dataAdmissao: new Date().toISOString().split('T')[0]
         }, { merge: true });
       });
       await batch.commit();
+      logAction(db, supervisorRole?.name || 'Sistema', 'IMPORTAR FUNCIONARIOS', `Carregou lista padrão de vigilantes.`);
       toast({ title: "Importação Concluída", description: "A lista de vigilantes foi carregada com sucesso." });
     } catch (e) {
       toast({ variant: "destructive", title: "Erro na Importação", description: "Não foi possível carregar a lista." });
@@ -324,7 +343,7 @@ export default function EmployeesPage() {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        onClick={() => confirmDeleteEmployee(emp.id)} 
+                        onClick={() => confirmDeleteEmployee(emp)} 
                         className="h-8 w-8 hover:bg-red-50"
                         title="Excluir"
                       >

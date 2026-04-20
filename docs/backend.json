@@ -73,6 +73,19 @@
         "lastLogin": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "name"]
+    },
+    "Log": {
+      "title": "Log",
+      "type": "object",
+      "description": "Registro de auditoria de alterações no sistema.",
+      "properties": {
+        "id": { "type": "string" },
+        "usuario": { "type": "string" },
+        "acao": { "type": "string" },
+        "detalhes": { "type": "string" },
+        "data": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "usuario", "acao", "data"]
     }
   },
   "auth": {
@@ -106,6 +119,10 @@
     "/roles_admin/{uid}": {
       "schema": { "type": "object" },
       "description": "Autorização de administradores."
+    },
+    "/logs/{logId}": {
+      "schema": "#/backend/entities/Log",
+      "description": "Logs de auditoria de alterações."
     }
   }
 }
