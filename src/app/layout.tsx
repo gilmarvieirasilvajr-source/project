@@ -30,25 +30,25 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   const { data: supervisorRole, isLoading: loadingRole } = useDoc(supervisorRef);
 
   const isLoginPage = pathname === '/login';
-  // Agora protegemos todas as páginas exceto a de login
   const isProtectedPath = !isLoginPage;
 
   useEffect(() => {
-    if (mounted && !isUserLoading && !user && !isLoginPage) {
+    // Inicia login anônimo se não houver usuário e estivermos em uma rota protegida
+    if (mounted && !isUserLoading && !user && isProtectedPath) {
       initiateAnonymousSignIn(auth);
     }
-  }, [user, isUserLoading, auth, isLoginPage, mounted]);
+  }, [user, isUserLoading, auth, isProtectedPath, mounted]);
 
   useEffect(() => {
-    // Redireciona para login se o usuário tentar acessar área restrita sem papel de supervisor
-    if (mounted && !isUserLoading && !loadingRole && user && isProtectedPath && !supervisorRole) {
+    // Se terminou de carregar e não há papel de supervisor/admin/diretor, manda pro login
+    if (mounted && !isUserLoading && !loadingRole && isProtectedPath && !supervisorRole) {
       router.push('/login');
     }
   }, [user, isUserLoading, loadingRole, supervisorRole, isProtectedPath, router, mounted]);
 
   if (!mounted) return <div className="min-h-screen bg-white" />;
 
-  // Se estiver carregando auth ou papel em uma rota protegida, mostra loader centralizado
+  // Se estiver em rota protegida e carregando status
   if (isProtectedPath && (isUserLoading || loadingRole)) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-white">
@@ -57,7 +57,7 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
           <Lock className="h-4 w-4 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-header-dark" />
         </div>
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-header-dark animate-pulse">
-          Validando Acesso
+          Validando Credenciais
         </p>
       </div>
     );
