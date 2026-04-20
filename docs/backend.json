@@ -53,6 +53,15 @@
       },
       "required": ["id", "descricao", "valor", "data"]
     },
+    "Configuracao": {
+      "title": "Configuração",
+      "type": "object",
+      "description": "Valores globais de plantões e configurações do sistema.",
+      "properties": {
+        "valorOrdinario": { "type": "number" },
+        "valorExtra": { "type": "number" }
+      }
+    },
     "RoleSupervisor": {
       "title": "RoleSupervisor",
       "type": "object",
@@ -85,6 +94,10 @@
     "/despesas/{despesaId}": {
       "schema": "#/backend/entities/Despesa",
       "description": "Registro de despesas operacionais manuais."
+    },
+    "/configuracoes/{id}": {
+      "schema": "#/backend/entities/Configuracao",
+      "description": "Documento de configurações globais."
     },
     "/roles_supervisor/{uid}": {
       "schema": "#/backend/entities/RoleSupervisor",

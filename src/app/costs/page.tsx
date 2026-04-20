@@ -1,7 +1,8 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { 
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter
@@ -16,7 +17,7 @@ import {
 import { 
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle
 } from "@/components/ui/alert-dialog";
-import { Loader2, Wallet, Printer, Plus, Pencil, Trash2, CalendarRange } from "lucide-react";
+import { Loader2, Wallet, Printer, Plus, Pencil, Trash2, CalendarRange, Settings2, DollarSign } from "lucide-react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
@@ -26,10 +27,26 @@ export default function CostsCenterPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [isExpenseDialogOpen, setIsExpenseDialogOpen] = useState(false);
+  const [isConfigDialogOpen, setIsConfigDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<any>(null);
   const [form, setForm] = useState({ desc: '', val: '', date: '' });
   const [isSaving, setIsSaving] = useState(false);
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
   const [expenseToDelete, setExpenseToDelete] = useState<string | null>(null);
+
+  // Estados para configuração de valores de plantão
+  const [valOrdinario, setValOrdinario] = useState('120');
+  const [valExtra, setValExtra] = useState('150');
+
+  const configRef = useMemoFirebase(() => doc(db, 'configuracoes', 'geral'), [db]);
+  const { data: configDoc } = useDoc(configRef);
+
+  useEffect(() => {
+    if (configDoc) {
+      setValOrdinario(configDoc.valorOrdinario?.toString() || '120');
+      setValExtra(configDoc.valorExtra?.toString() || '150');
+    }
+  }, [configDoc]);
 
   useEffect(() => {
     const now = new Date();
@@ -55,7 +72,7 @@ export default function CostsCenterPage() {
 
   const total = filtered.reduce((acc, curr) => acc + (Number(curr.valor) || 0), 0);
 
-  const handleSave = async () => {
+  const handleSaveExpense = async () => {
     if (!form.desc || !form.val || !db) return;
     setIsSaving(true);
     const id = editingExpense?.id || `EXP_${Date.now()}`;
@@ -78,7 +95,24 @@ export default function CostsCenterPage() {
       .finally(() => setIsSaving(false));
   };
 
-  const handleDelete = async () => {
+  const handleSaveConfig = async () => {
+    if (!db) return;
+    setIsSavingConfig(true);
+    const data = {
+      valorOrdinario: Number(valOrdinario),
+      valorExtra: Number(valExtra),
+      updatedAt: new Date().toISOString()
+    };
+
+    setDoc(configRef, data, { merge: true })
+      .then(() => {
+        toast({ title: "Tabela de Preços Atualizada" });
+        setIsConfigDialogOpen(false);
+      })
+      .finally(() => setIsSavingConfig(false));
+  };
+
+  const handleDeleteExpense = async () => {
     if (!expenseToDelete || !db) return;
     const docRef = doc(db, 'despesas', expenseToDelete);
     await deleteDoc(docRef);
@@ -116,7 +150,36 @@ export default function CostsCenterPage() {
             </div>
           </div>
         </div>
-        <div className="flex gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap gap-2 w-full md:w-auto">
+          <Dialog open={isConfigDialogOpen} onOpenChange={setIsConfigDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="font-bold border-2 text-slate-600">
+                <Settings2 className="h-4 w-4 mr-2" /> VALORES UNITÁRIOS
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Valores por Plantão</DialogTitle></DialogHeader>
+              <div className="space-y-4 py-4">
+                <p className="text-xs text-muted-foreground uppercase font-bold">Defina quanto custa cada plantão para os relatórios financeiros.</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase">Ordinário (R$)</Label>
+                    <Input type="number" value={valOrdinario} onChange={e => setValOrdinario(e.target.value)} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase">Extra (R$)</Label>
+                    <Input type="number" value={valExtra} onChange={e => setValExtra(e.target.value)} />
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button onClick={handleSaveConfig} disabled={isSavingConfig} className="w-full bg-header-dark">
+                  {isSavingConfig ? <Loader2 className="animate-spin" /> : "SALVAR TABELA"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
           <Dialog open={isExpenseDialogOpen} onOpenChange={(open) => {
             setIsExpenseDialogOpen(open);
             if (!open) { setEditingExpense(null); setForm(f => ({ ...f, desc: '', val: '' })); }
@@ -145,7 +208,7 @@ export default function CostsCenterPage() {
                 </div>
               </div>
               <DialogFooter>
-                <Button onClick={handleSave} disabled={isSaving} className="w-full bg-header-dark">
+                <Button onClick={handleSaveExpense} disabled={isSaving} className="w-full bg-header-dark">
                   {isSaving ? <Loader2 className="animate-spin" /> : "CONFIRMAR"}
                 </Button>
               </DialogFooter>
@@ -164,14 +227,18 @@ export default function CostsCenterPage() {
           <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase text-slate-500">Lançamentos</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-black">{filtered.length}</div></CardContent>
         </Card>
-        <Card className="border-2 shadow-sm border-orange-100 bg-white">
-          <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase text-slate-500">Período Selecionado</CardTitle></CardHeader>
+        <Card className="border-2 shadow-sm border-emerald-100 bg-white">
+          <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase text-slate-500">Preço Plantão (Atual)</CardTitle></CardHeader>
           <CardContent>
-            <div className="text-xs font-black text-orange-600 uppercase flex items-center gap-2">
-              <CalendarRange className="h-4 w-4" />
-              {startDate && endDate ? (
-                `${format(new Date(startDate + 'T12:00:00'), 'dd/MM/yy')} à ${format(new Date(endDate + 'T12:00:00'), 'dd/MM/yy')}`
-              ) : '---'}
+            <div className="flex items-center gap-4">
+              <div className="text-center">
+                <p className="text-[8px] font-bold text-slate-400">ORD</p>
+                <p className="text-sm font-black text-emerald-600">R$ {valOrdinario}</p>
+              </div>
+              <div className="text-center">
+                <p className="text-[8px] font-bold text-slate-400">EXT</p>
+                <p className="text-sm font-black text-emerald-600">R$ {valExtra}</p>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -251,7 +318,7 @@ export default function CostsCenterPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600">Confirmar</AlertDialogAction>
+            <AlertDialogAction onClick={handleDeleteExpense} className="bg-red-600">Confirmar</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

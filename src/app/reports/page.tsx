@@ -2,8 +2,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
 import { 
   Table, 
   TableBody, 
@@ -33,10 +33,14 @@ import { format } from "date-fns";
 export default function ReportsPage() {
   const db = useFirestore();
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
-  // Valores mantidos internamente mas ocultos da interface
-  const [valorOrdinario] = useState(120);
-  const [valorExtra] = useState(150);
   const [selectedMonth, setSelectedMonth] = useState('');
+
+  // Carregar configurações de valores do Firestore
+  const configRef = useMemoFirebase(() => doc(db, 'configuracoes', 'geral'), [db]);
+  const { data: configDoc } = useDoc(configRef);
+
+  const valorOrdinario = configDoc?.valorOrdinario || 120;
+  const valorExtra = configDoc?.valorExtra || 150;
 
   useEffect(() => {
     setSelectedMonth(format(new Date(), 'yyyy-MM'));
@@ -103,7 +107,7 @@ export default function ReportsPage() {
               <BarChart3 className="h-6 w-6 text-primary" />
               Produtividade
             </h1>
-            <p className="text-xs text-muted-foreground font-bold uppercase">Relatório Financeiro e Operacional</p>
+            <p className="text-xs text-muted-foreground font-bold uppercase">Relatório baseado em R$ {valorOrdinario}/ORD e R$ {valorExtra}/EXT</p>
           </div>
           
           <div className="flex flex-wrap gap-4">
