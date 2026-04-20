@@ -13,8 +13,6 @@ import { doc, setDoc, getDocs, collection } from 'firebase/firestore';
 import { toast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { logAction } from '@/firebase/logging';
-import Image from 'next/image';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export default function LoginPage() {
   const { user } = useUser();
@@ -24,8 +22,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [supervisorName, setSupervisorName] = useState('');
   const [password, setPassword] = useState('');
-
-  const logo = PlaceHolderImages.find(img => img.id === 'app-logo');
 
   const AUTHORIZED_ROLES = ['SUPERVISOR', 'ADMINISTRACAO', 'DIRETOR'];
 
@@ -149,23 +145,16 @@ export default function LoginPage() {
     <div className="flex min-h-[80vh] items-center justify-center px-4 bg-white">
       <Card className="w-full max-w-md border-2 shadow-2xl">
         <CardHeader className="space-y-1 text-center border-b bg-slate-50/50 rounded-t-lg pb-8">
-          <div className="flex justify-center mb-4">
-            <div className="relative flex h-24 w-full items-center justify-center">
-              {logo ? (
-                <Image 
-                  src={logo.imageUrl} 
-                  alt={logo.description} 
-                  width={180}
-                  height={120}
-                  priority
-                  className="object-contain"
-                  data-ai-hint={logo.imageHint}
-                />
-              ) : (
-                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-header-dark text-white shadow-lg rotate-3">
-                  <ShieldCheck className="h-10 w-10 -rotate-3" />
-                </div>
-              )}
+          <div className="flex justify-center mb-6">
+            <div className="flex flex-col items-center">
+              <div className="bg-header-dark text-white px-8 py-3 rounded-2xl shadow-xl transform rotate-1">
+                <span className="text-4xl font-black tracking-tighter uppercase italic">
+                  PROTEGER
+                </span>
+              </div>
+              <div className="mt-2 text-[10px] font-black uppercase tracking-[0.3em] text-slate-400">
+                Segurança Patrimonial
+              </div>
             </div>
           </div>
           <CardTitle className="text-3xl font-black uppercase tracking-tighter text-header-dark">Portal de Acesso</CardTitle>

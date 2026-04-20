@@ -7,30 +7,25 @@ import Link from "next/link"
 import { CalendarDays, ArrowRight, Users, ClipboardList, MapPin } from "lucide-react"
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import Image from "next/image";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 export default function Home() {
   const db = useFirestore();
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees } = useCollection(funcionariosQuery);
-  const logo = PlaceHolderImages.find(img => img.id === 'app-logo');
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-8 max-w-6xl mx-auto px-4">
       <div className="text-center space-y-6">
-        <div className="flex justify-center mb-2">
-          <div className="relative h-24 w-full flex items-center justify-center">
-            {logo && (
-              <Image 
-                src={logo.imageUrl} 
-                alt={logo.description} 
-                width={200}
-                height={133}
-                className="object-contain"
-                data-ai-hint={logo.imageHint}
-              />
-            )}
+        <div className="flex justify-center mb-6">
+          <div className="flex flex-col items-center">
+            <div className="bg-header-dark text-white px-8 py-3 rounded-2xl shadow-xl transform -rotate-1">
+              <span className="text-5xl font-black tracking-tighter uppercase italic">
+                PROTEGER
+              </span>
+            </div>
+            <div className="mt-2 text-xs font-black uppercase tracking-[0.4em] text-slate-400">
+              Segurança Patrimonial
+            </div>
           </div>
         </div>
         <div className="space-y-2">
