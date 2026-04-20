@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -227,6 +228,8 @@ export default function EmployeesPage() {
                       <SelectItem value="VIGILANTE">VIGILANTE</SelectItem>
                       <SelectItem value="SUPERVISOR">SUPERVISOR</SelectItem>
                       <SelectItem value="COORDENADOR">COORDENADOR</SelectItem>
+                      <SelectItem value="ADMINISTRACAO">ADMINISTRAÇÃO</SelectItem>
+                      <SelectItem value="DIRETOR">DIRETOR</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -316,6 +319,8 @@ export default function EmployeesPage() {
                   <SelectItem value="VIGILANTE">VIGILANTE</SelectItem>
                   <SelectItem value="SUPERVISOR">SUPERVISOR</SelectItem>
                   <SelectItem value="COORDENADOR">COORDENADOR</SelectItem>
+                  <SelectItem value="ADMINISTRACAO">ADMINISTRAÇÃO</SelectItem>
+                  <SelectItem value="DIRETOR">DIRETOR</SelectItem>
                 </SelectContent>
               </Select>
             </div>

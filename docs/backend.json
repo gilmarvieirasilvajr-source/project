@@ -8,7 +8,7 @@
       "properties": {
         "id": { "type": "string" },
         "nome": { "type": "string" },
-        "cargo": { "type": "string", "enum": ["VIGILANTE", "SUPERVISOR", "COORDENADOR"] },
+        "cargo": { "type": "string", "enum": ["VIGILANTE", "SUPERVISOR", "COORDENADOR", "ADMINISTRACAO", "DIRETOR"] },
         "dataAdmissao": { "type": "string", "format": "date" }
       },
       "required": ["id", "nome", "cargo"]
