@@ -53,6 +53,19 @@
       },
       "required": ["id", "data", "funcionarioId", "tipoTurnoId"]
     },
+    "PostoObservacao": {
+      "title": "PostoObservacao",
+      "type": "object",
+      "description": "Observações gerais de um posto em uma data específica.",
+      "properties": {
+        "id": { "type": "string" },
+        "postoId": { "type": "string" },
+        "data": { "type": "string", "format": "date" },
+        "texto": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "postoId", "data", "texto"]
+    },
     "Despesa": {
       "title": "Despesa",
       "type": "object",
@@ -120,6 +133,10 @@
     "/escalasDiarias/{escalaId}": {
       "schema": "#/backend/entities/EscalaDiaria",
       "description": "Lançamentos de plantões e escalas."
+    },
+    "/postoObservacoes/{obsId}": {
+      "schema": "#/backend/entities/PostoObservacao",
+      "description": "Observações de postos por data."
     },
     "/despesas/{despesaId}": {
       "schema": "#/backend/entities/Despesa",

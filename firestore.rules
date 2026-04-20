@@ -42,6 +42,11 @@ service cloud.firestore {
       allow write: if isManagement();
     }
 
+    match /postoObservacoes/{id} {
+      allow read: if isSignedIn();
+      allow write: if isManagement();
+    }
+
     match /despesas/{id} {
       allow read: if isSignedIn();
       allow write: if isManagement();

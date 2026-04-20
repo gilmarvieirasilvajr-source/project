@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { 
   Dialog, 
   DialogContent, 
@@ -17,7 +18,7 @@ import {
   DialogTrigger,
   DialogFooter
 } from "@/components/ui/dialog";
-import { Loader2, Pin, Database, ClipboardList, Plus, MapPin, Share2, X, UserPlus } from "lucide-react";
+import { Loader2, Pin, Database, ClipboardList, Plus, MapPin, Share2, X, MessageSquareQuote } from "lucide-react";
 import { format, isValid } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
@@ -63,6 +64,12 @@ export default function DailyLaunchPage() {
   }, [db, selectedDate]);
   const { data: dayEntries, isLoading: loadingEntries } = useCollection(escalasDiaQuery);
 
+  const obsQuery = useMemoFirebase(() => {
+    if (!db || !selectedDate) return null;
+    return query(collection(db, 'postoObservacoes'), where('data', '==', selectedDate));
+  }, [db, selectedDate]);
+  const { data: dayObservations } = useCollection(obsQuery);
+
   const sortedPostos = useMemo(() => {
     return postos?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
   }, [postos]);
@@ -74,17 +81,14 @@ export default function DailyLaunchPage() {
   const handleAddAssignment = (postoId: string, periodo: 'DIA' | 'NOITE', employeeId: string) => {
     if (!db || employeeId === 'NONE') return;
     
-    // ID único incluindo o ID do funcionário para permitir múltiplos vigilantes
     const docId = `${postoId}_${selectedDate}_${periodo}_${employeeId}`;
     const docRef = doc(db, 'escalasDiarias', docId);
 
-    // Verificar se o vigilante já está nesse exato posto/período
     if (dayEntries?.some(e => e.id === docId)) {
       toast({ variant: "destructive", title: "Já escalado", description: "Este vigilante já está neste posto." });
       return;
     }
 
-    // Verificar conflitos em outros postos no mesmo dia
     const conflito = dayEntries?.find(e => e.funcionarioId === employeeId && e.postoId !== postoId);
     if (conflito) {
       const nomeP = postos?.find(p => p.id === conflito.postoId)?.nome || "outro posto";
@@ -92,7 +96,6 @@ export default function DailyLaunchPage() {
       return;
     }
 
-    // Se já está no mesmo posto mas em outro turno, ou vice-versa
     const jaTemHoje = dayEntries?.some(e => e.funcionarioId === employeeId && e.id !== docId);
 
     const data = {
@@ -126,6 +129,29 @@ export default function DailyLaunchPage() {
       .catch(async () => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' }));
       });
+  };
+
+  const handleUpdateObservation = (postoId: string, text: string) => {
+    if (!db || !selectedDate) return;
+    const obsId = `${postoId}_${selectedDate}`;
+    const docRef = doc(db, 'postoObservacoes', obsId);
+    
+    if (!text.trim()) {
+      deleteDoc(docRef).catch(() => {});
+      return;
+    }
+
+    const data = {
+      id: obsId,
+      postoId,
+      data: selectedDate,
+      texto: text,
+      updatedAt: new Date().toISOString()
+    };
+
+    setDoc(docRef, data, { merge: true }).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'write', requestResourceData: data }));
+    });
   };
 
   const handleAddPost = async () => {
@@ -166,6 +192,7 @@ export default function DailyLaunchPage() {
     sortedPostos.forEach(p => {
       const dayE = dayEntries.filter(e => e.postoId === p.id && e.periodo === 'DIA');
       const nightE = dayEntries.filter(e => e.postoId === p.id && e.periodo === 'NOITE');
+      const obs = dayObservations?.find(o => o.postoId === p.id);
       
       const dayNames = dayE.map(e => {
         const name = employees?.find(emp => emp.id === e.funcionarioId)?.nome || "VAGO";
@@ -179,7 +206,11 @@ export default function DailyLaunchPage() {
 
       text += `*${p.nome.toUpperCase()}*\n`;
       text += `☀️ DIA: ${dayNames}\n`;
-      text += `🌙 NOITE: ${nightNames}\n\n`;
+      text += `🌙 NOITE: ${nightNames}\n`;
+      if (obs?.texto) {
+        text += `📝 OBS: _${obs.texto}_\n`;
+      }
+      text += `\n`;
     });
 
     const encodedText = encodeURIComponent(text);
@@ -274,12 +305,27 @@ export default function DailyLaunchPage() {
 
         <div className="divide-y-2">
           {sortedPostos.map((p) => {
+            const currentObs = dayObservations?.find(o => o.postoId === p.id)?.texto || '';
             return (
               <div key={p.id} className="p-4 space-y-4">
-                <div className="flex items-center gap-2 text-sm font-black uppercase">
-                  <Pin className="h-4 w-4 text-slate-400 rotate-45" />
-                  *{p.nome}*
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex items-center gap-2 text-sm font-black uppercase shrink-0">
+                    <Pin className="h-4 w-4 text-slate-400 rotate-45" />
+                    *{p.nome}*
+                  </div>
+                  <div className="flex-1 max-w-sm">
+                    <div className="relative">
+                      <MessageSquareQuote className="absolute left-3 top-3 h-3 w-3 text-slate-300" />
+                      <Textarea 
+                        placeholder="Observações do posto..."
+                        className="text-[10px] min-h-[40px] pl-8 border-slate-200 focus:ring-header-dark"
+                        defaultValue={currentObs}
+                        onBlur={(e) => handleUpdateObservation(p.id, e.target.value)}
+                      />
+                    </div>
+                  </div>
                 </div>
+
                 <div className="space-y-4 pl-6">
                   {['DIA', 'NOITE'].map((per) => {
                     const periodEntries = dayEntries?.filter(e => e.postoId === p.id && e.periodo === per) || [];
