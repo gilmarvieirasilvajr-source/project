@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Auxiliares
+    // Auxiliares de Autenticação
     function isSignedIn() {
       return request.auth != null;
     }
@@ -20,36 +20,42 @@ service cloud.firestore {
       return isAdmin() || isSupervisor();
     }
 
-    // Regra Global de Leitura: Qualquer usuário logado pode ler todas as tabelas principais
-    // Isso evita erros de permissão ao visualizar escalas, despesas e listas
-    match /{document=**} {
-      allow read: if isSignedIn();
-    }
-
-    // Regras de Escrita Restritas
-    match /roles_admin/{uid} {
-      allow write: if isAdmin();
-    }
-
-    match /roles_supervisor/{uid} {
-      allow create, update: if isSignedIn() && request.auth.uid == uid;
-      allow delete: if isAdmin();
-    }
+    // Regras Específicas para cada Coleção
 
     match /funcionarios/{id} {
+      allow read: if isSignedIn();
       allow write: if isManagement();
     }
 
     match /postos/{id} {
+      allow read: if isSignedIn();
       allow write: if isManagement();
     }
 
     match /escalasDiarias/{id} {
+      allow read: if isSignedIn();
       allow write: if isManagement();
     }
 
     match /despesas/{id} {
+      allow read: if isSignedIn();
       allow write: if isManagement();
+    }
+
+    match /roles_supervisor/{uid} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == uid;
+      allow delete: if isAdmin();
+    }
+
+    match /roles_admin/{uid} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Regra Global de Leitura: Qualquer usuário logado pode ler tabelas principais
+    match /{document=**} {
+      allow read: if isSignedIn();
     }
   }
 }
