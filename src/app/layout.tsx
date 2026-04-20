@@ -1,4 +1,3 @@
-
 'use client';
 
 import './globals.css';
@@ -68,6 +67,7 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
 
   const isLoginPage = pathname === '/login';
 
+  // Sincronização automática de Auth anônima se não houver usuário
   useEffect(() => {
     if (mounted && !isUserLoading && !user && auth) {
       initiateAnonymousSignIn(auth);
@@ -81,16 +81,31 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   
   const { data: supervisorRole, isLoading: loadingRole } = useDoc(supervisorRef);
 
+  // Lógica de redirecionamento e proteção
   useEffect(() => {
-    if (mounted && !isUserLoading && !loadingRole && !isLoginPage) {
-      if (!user || !supervisorRole) {
-        router.push('/login');
-      }
+    if (!mounted || isLoginPage) return;
+
+    // Aguarda o carregamento inicial do Firebase Auth
+    if (isUserLoading) return;
+
+    // Se temos um usuário, aguarda o carregamento do cargo dele
+    if (user && loadingRole) return;
+
+    // Se já terminou de carregar o usuário e a role, e ainda não temos permissão:
+    if (!user || !supervisorRole) {
+      // Pequeno atraso para evitar falsos positivos durante a transição do login anônimo
+      const timeout = setTimeout(() => {
+        if (!user || !supervisorRole) {
+          router.push('/login');
+        }
+      }, 1000);
+      return () => clearTimeout(timeout);
     }
   }, [user, isUserLoading, loadingRole, supervisorRole, isLoginPage, router, mounted]);
 
   if (!mounted) return null;
 
+  // Um usuário é considerado autorizado se tiver a role de supervisor
   const isAuthorized = !!supervisorRole;
 
   return (
