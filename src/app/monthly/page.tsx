@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { Button } from "@/components/ui/button";
 import { Loader2, Printer, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,7 @@ export default function MonthlySchedule() {
 
   const monthStart = useMemo(() => currentDate ? startOfMonth(currentDate) : null, [currentDate]);
   const monthEnd = useMemo(() => currentDate ? endOfMonth(currentDate) : null, [currentDate]);
+  
   const daysInMonth = useMemo(() => {
     if (!monthStart || !monthEnd) return [];
     return eachDayOfInterval({ start: monthStart, end: monthEnd });
@@ -31,11 +32,22 @@ export default function MonthlySchedule() {
 
   const monthLabel = useMemo(() => currentDate ? format(currentDate, "MMMM yyyy", { locale: ptBR }) : "", [currentDate]);
 
+  // Optimized Query: Only fetch entries for the current month
+  const escalasQuery = useMemoFirebase(() => {
+    if (!db || !monthStart || !monthEnd) return null;
+    const startStr = format(monthStart, 'yyyy-MM-dd');
+    const endStr = format(monthEnd, 'yyyy-MM-dd');
+    return query(
+      collection(db, 'escalasDiarias'), 
+      where('data', '>=', startStr),
+      where('data', '<=', endStr)
+    );
+  }, [db, monthStart, monthEnd]);
+
+  const { data: entries, isLoading: loadingEntries } = useCollection(escalasQuery);
+
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees, isLoading: loadingEmployees } = useCollection(funcionariosQuery);
-
-  const escalasQuery = useMemoFirebase(() => collection(db, 'escalasDiarias'), [db]);
-  const { data: entries, isLoading: loadingEntries } = useCollection(escalasQuery);
 
   const getDayEntries = (employeeId: string, date: Date) => {
     const dateStr = format(date, 'yyyy-MM-dd');
@@ -146,7 +158,7 @@ export default function MonthlySchedule() {
           </thead>
           <tbody>
             {sortedEmployees.map((emp) => {
-              const currentMonthStr = currentDate ? format(currentDate, 'yyyy-MM') : '';
+              const currentMonthStr = format(currentDate, 'yyyy-MM');
               const empMonthEntries = entries?.filter(e => e.funcionarioId === emp.id && e.data.startsWith(currentMonthStr)) || [];
               const totalPlantoes = empMonthEntries.filter(e => e.tipoTurnoId === 'ORDIN' || e.tipoTurnoId === 'EXTRA').length;
 
@@ -159,10 +171,10 @@ export default function MonthlySchedule() {
                     </div>
                   </td>
                   {daysInMonth.map((day, i) => {
-                    const dayEntries = getDayEntries(emp.id, day);
-                    const isOrdin = dayEntries.some(e => e.tipoTurnoId === 'ORDIN');
-                    const isExtra = dayEntries.some(e => e.tipoTurnoId === 'EXTRA');
-                    const isFolga = dayEntries.some(e => e.tipoTurnoId === 'FOLGA');
+                    const dEntries = getDayEntries(emp.id, day);
+                    const isOrdin = dEntries.some(e => e.tipoTurnoId === 'ORDIN');
+                    const isExtra = dEntries.some(e => e.tipoTurnoId === 'EXTRA');
+                    const isFolga = dEntries.some(e => e.tipoTurnoId === 'FOLGA');
 
                     return (
                       <td key={i} className="border p-0 h-10 min-w-[32px]">

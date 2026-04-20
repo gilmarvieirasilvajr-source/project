@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, query, where } from 'firebase/firestore';
 import { 
   Table, 
   TableBody, 
@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, Trophy, Briefcase, DollarSign, ShieldCheck } from "lucide-react";
-import { format } from "date-fns";
+import { format, startOfMonth, endOfMonth, parse } from "date-fns";
 
 export default function ReportsPage() {
   const db = useFirestore();
@@ -49,20 +49,34 @@ export default function ReportsPage() {
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees, isLoading: loadingEmployees } = useCollection(funcionariosQuery);
 
-  const escalasQuery = useMemoFirebase(() => collection(db, 'escalasDiarias'), [db]);
-  const { data: entries, isLoading: loadingEntries } = useCollection(escalasQuery);
-
   const contratosQuery = useMemoFirebase(() => collection(db, 'contratos'), [db]);
   const { data: contratos, isLoading: loadingContratos } = useCollection(contratosQuery);
+
+  // Optimized Query: Only fetch entries for the selected month
+  const escalasQuery = useMemoFirebase(() => {
+    if (!db || !selectedMonth) return null;
+    try {
+      const monthDate = parse(selectedMonth, 'yyyy-MM', new Date());
+      const startStr = format(startOfMonth(monthDate), 'yyyy-MM-dd');
+      const endStr = format(endOfMonth(monthDate), 'yyyy-MM-dd');
+      return query(
+        collection(db, 'escalasDiarias'), 
+        where('data', '>=', startStr),
+        where('data', '<=', endStr)
+      );
+    } catch (e) {
+      return null;
+    }
+  }, [db, selectedMonth]);
+
+  const { data: entries, isLoading: loadingEntries } = useCollection(escalasQuery);
 
   const stats = useMemo(() => {
     if (!selectedMonth || !employees || !entries) return [];
     
-    const filteredEntries = entries.filter(e => e.data && e.data.startsWith(selectedMonth));
-    
     return employees.map(emp => {
       const isShiftBased = emp.cargo === 'VIGILANTE';
-      const empEntries = filteredEntries.filter(e => e.funcionarioId === emp.id);
+      const empEntries = entries.filter(e => e.funcionarioId === emp.id);
       
       if (isShiftBased) {
         const ordin = empEntries.filter(e => e.tipoTurnoId === 'ORDIN').length;
