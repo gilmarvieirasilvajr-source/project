@@ -18,7 +18,17 @@ import {
   DialogTrigger,
   DialogFooter
 } from "@/components/ui/dialog";
-import { Loader2, Pin, Database, ClipboardList, Plus, MapPin, Share2, X, MessageSquareQuote } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Loader2, Pin, Database, ClipboardList, Plus, MapPin, Share2, X, MessageSquareQuote, Trash2 } from "lucide-react";
 import { format, isValid } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
@@ -37,6 +47,8 @@ export default function DailyLaunchPage() {
   const [newPostName, setNewPostName] = useState('');
   const [newPostDescription, setNewPostDescription] = useState('');
   const [isSavingPost, setIsSavingPost] = useState(false);
+
+  const [postToDelete, setPostToDelete] = useState<{ id: string, nome: string } | null>(null);
 
   const roleRef = useMemoFirebase(() => {
     if (!db || !user) return null;
@@ -170,6 +182,21 @@ export default function DailyLaunchPage() {
         setNewPostDescription('');
       })
       .finally(() => setIsSavingPost(false));
+  };
+
+  const handleDeletePost = async () => {
+    if (!postToDelete || !db) return;
+    const docRef = doc(db, 'postos', postToDelete.id);
+    
+    deleteDoc(docRef)
+      .then(() => {
+        logAction(db, supervisorName || 'Supervisor', 'EXCLUIR POSTO', `Removeu o posto: ${postToDelete.nome}`);
+        toast({ variant: "destructive", title: "Posto Excluído", description: "O posto foi removido da tela e do sistema." });
+        setPostToDelete(null);
+      })
+      .catch(async () => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' }));
+      });
   };
 
   const displayDate = useMemo(() => {
@@ -307,11 +334,19 @@ export default function DailyLaunchPage() {
           {sortedPostos.map((p) => {
             const currentObs = dayObservations?.find(o => o.postoId === p.id)?.texto || '';
             return (
-              <div key={p.id} className="p-4 space-y-4">
+              <div key={p.id} className="p-4 space-y-4 group">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="flex items-center gap-2 text-sm font-black uppercase shrink-0">
                     <Pin className="h-4 w-4 text-slate-400 rotate-45" />
                     *{p.nome}*
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-red-400 hover:text-red-600 hover:bg-red-50"
+                      onClick={() => setPostToDelete({ id: p.id, nome: p.nome })}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
                   </div>
                   <div className="flex-1 max-w-sm">
                     <div className="relative">
@@ -383,6 +418,21 @@ export default function DailyLaunchPage() {
           })}
         </div>
       </div>
+
+      <AlertDialog open={!!postToDelete} onOpenChange={(open) => !open && setPostToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir Posto de Serviço?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação removerá o posto **{postToDelete?.nome}** permanentemente do sistema. Vigilantes já escalados perderão a referência do local.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeletePost} className="bg-red-600 hover:bg-red-700">Confirmar Exclusão</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
