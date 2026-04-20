@@ -2,15 +2,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useAuth, useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useAuth, useUser, useFirestore } from '@/firebase';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, ShieldCheck, Lock, UserCircle, ArrowRight } from "lucide-react";
 import { useRouter } from 'next/navigation';
-import { doc, setDoc, collection, query, where } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { toast } from '@/hooks/use-toast';
 
 export default function LoginPage() {
@@ -19,47 +18,37 @@ export default function LoginPage() {
   const router = useRouter();
   
   const [loading, setLoading] = useState(false);
-  const [selectedSupervisorId, setSelectedSupervisorId] = useState('');
+  const [supervisorName, setSupervisorName] = useState('');
   const [password, setPassword] = useState('');
-
-  const supervisorsQuery = useMemoFirebase(() => {
-    if (!db) return null;
-    return query(collection(db, 'funcionarios'), where('cargo', '==', 'SUPERVISOR'));
-  }, [db]);
-  
-  const { data: supervisors, isLoading: loadingSupervisors } = useCollection(supervisorsQuery);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!user || !db) return;
-    if (!selectedSupervisorId) {
-      toast({ variant: "destructive", title: "Erro", description: "Selecione um supervisor." });
+    if (!supervisorName.trim()) {
+      toast({ variant: "destructive", title: "Erro", description: "Por favor, informe seu nome." });
       return;
     }
 
     if (password !== 'admin') {
-      toast({ variant: "destructive", title: "Senha Incorreta", description: "A senha padrão para supervisores é 'admin'." });
+      toast({ variant: "destructive", title: "Senha Incorreta", description: "A senha operacional padrão é 'admin'." });
       return;
     }
     
     setLoading(true);
     
     try {
-      const supervisor = supervisors?.find(s => s.id === selectedSupervisorId);
-      
       const supervisorRef = doc(db, 'roles_supervisor', user.uid);
       await setDoc(supervisorRef, { 
         id: user.uid, 
-        funcionarioId: supervisor?.id,
         role: 'supervisor',
-        name: supervisor?.nome,
+        name: supervisorName.trim().toUpperCase(),
         lastLogin: new Date().toISOString()
       }, { merge: true });
 
       toast({
         title: "Acesso Autorizado",
-        description: `Bem-vindo, ${supervisor?.nome}!`,
+        description: `Bem-vindo, ${supervisorName.toUpperCase()}!`,
       });
 
       // Redireciona para a Dashboard inicial após o login
@@ -94,29 +83,15 @@ export default function LoginPage() {
           <form onSubmit={handleLogin} className="space-y-6">
             <div className="space-y-2">
               <Label className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-500">
-                <UserCircle className="h-3 w-3" /> Selecione seu Nome
+                <UserCircle className="h-3 w-3" /> Nome do Supervisor
               </Label>
-              <Select 
-                value={selectedSupervisorId} 
-                onValueChange={setSelectedSupervisorId}
-                disabled={loadingSupervisors || loading}
-              >
-                <SelectTrigger className="h-14 border-2 font-bold focus:ring-header-dark">
-                  <SelectValue placeholder={loadingSupervisors ? "Carregando..." : "Escolher supervisor..."} />
-                </SelectTrigger>
-                <SelectContent>
-                  {supervisors?.map((sup) => (
-                    <SelectItem key={sup.id} value={sup.id} className="font-bold uppercase text-xs">
-                      {sup.nome}
-                    </SelectItem>
-                  ))}
-                  {supervisors?.length === 0 && !loadingSupervisors && (
-                    <div className="p-4 text-[10px] italic text-center text-muted-foreground uppercase font-black">
-                      Nenhum supervisor cadastrado no sistema.
-                    </div>
-                  )}
-                </SelectContent>
-              </Select>
+              <Input 
+                placeholder="DIGITE SEU NOME COMPLETO" 
+                value={supervisorName}
+                onChange={(e) => setSupervisorName(e.target.value)}
+                className="h-14 border-2 font-bold focus:ring-header-dark uppercase"
+                disabled={loading}
+              />
             </div>
 
             <div className="space-y-2">
@@ -136,7 +111,7 @@ export default function LoginPage() {
             <Button 
               type="submit"
               className="w-full bg-header-dark hover:bg-slate-800 h-16 text-sm font-black uppercase tracking-widest mt-4 shadow-lg group"
-              disabled={loading || loadingSupervisors}
+              disabled={loading}
             >
               {loading ? (
                 <Loader2 className="h-6 w-6 animate-spin" />
