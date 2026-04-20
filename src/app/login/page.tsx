@@ -27,7 +27,15 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!user || !db) return;
+    if (!user || !db) {
+      toast({ 
+        variant: "destructive", 
+        title: "Aguarde", 
+        description: "O sistema de segurança está sendo inicializado. Tente novamente em instantes." 
+      });
+      return;
+    }
+
     if (!supervisorName.trim()) {
       toast({ variant: "destructive", title: "Erro", description: "Por favor, informe seu nome." });
       return;
@@ -103,6 +111,7 @@ export default function LoginPage() {
         router.push('/');
       }, 500);
     } catch (error) {
+      console.error(error);
       toast({
         variant: "destructive",
         title: "Erro de Conexão",
@@ -113,7 +122,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-[80vh] items-center justify-center px-4">
+    <div className="flex min-h-[80vh] items-center justify-center px-4 bg-white">
       <Card className="w-full max-w-md border-2 shadow-2xl">
         <CardHeader className="space-y-1 text-center border-b bg-slate-50/50 rounded-t-lg pb-8">
           <div className="flex justify-center mb-4">
