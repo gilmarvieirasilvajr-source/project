@@ -13,6 +13,8 @@ import { doc, setDoc, getDocs, collection } from 'firebase/firestore';
 import { toast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { logAction } from '@/firebase/logging';
+import Image from 'next/image';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export default function LoginPage() {
   const { user } = useUser();
@@ -22,6 +24,8 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [supervisorName, setSupervisorName] = useState('');
   const [password, setPassword] = useState('');
+
+  const logo = PlaceHolderImages.find(img => img.id === 'app-logo');
 
   const AUTHORIZED_ROLES = ['SUPERVISOR', 'ADMINISTRACAO', 'DIRETOR'];
 
@@ -150,8 +154,20 @@ export default function LoginPage() {
       <Card className="w-full max-w-md border-2 shadow-2xl">
         <CardHeader className="space-y-1 text-center border-b bg-slate-50/50 rounded-t-lg pb-8">
           <div className="flex justify-center mb-4">
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-header-dark text-white shadow-lg rotate-3">
-              <ShieldCheck className="h-10 w-10 -rotate-3" />
+            <div className="relative h-24 w-32">
+              {logo ? (
+                <Image 
+                  src={logo.imageUrl} 
+                  alt={logo.description} 
+                  fill 
+                  className="object-contain"
+                  data-ai-hint={logo.imageHint}
+                />
+              ) : (
+                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-header-dark text-white shadow-lg rotate-3">
+                  <ShieldCheck className="h-10 w-10 -rotate-3" />
+                </div>
+              )}
             </div>
           </div>
           <CardTitle className="text-3xl font-black uppercase tracking-tighter text-header-dark">Portal de Acesso</CardTitle>

@@ -19,6 +19,8 @@ import {
   Wallet,
   History
 } from "lucide-react"
+import Image from "next/image"
+import { PlaceHolderImages } from "@/lib/placeholder-images"
 
 import {
   Sidebar,
@@ -49,6 +51,8 @@ export function SidebarNav() {
   const { user } = useUser()
   const db = useFirestore()
   const router = useRouter()
+
+  const logo = PlaceHolderImages.find(img => img.id === 'app-logo');
 
   // Verifica se é supervisor
   const supervisorRef = useMemoFirebase(() => {
@@ -81,14 +85,24 @@ export function SidebarNav() {
 
   return (
     <Sidebar className="bg-white border-r">
-      <SidebarHeader className="p-6">
+      <SidebarHeader className="p-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#111827] text-white">
-            <LayoutGrid className="h-6 w-6" />
+          <div className="relative h-10 w-10 overflow-hidden rounded-lg bg-slate-50 flex items-center justify-center">
+            {logo ? (
+              <Image 
+                src={logo.imageUrl} 
+                alt="Logo" 
+                fill 
+                className="object-contain p-1"
+                data-ai-hint={logo.imageHint}
+              />
+            ) : (
+              <LayoutGrid className="h-6 w-6 text-header-dark" />
+            )}
           </div>
           <div className="flex flex-col">
-            <span className="text-lg font-bold leading-none tracking-tight text-[#111827]">Escalas</span>
-            <span className="text-[10px] text-muted-foreground font-medium">Gestão Mensal</span>
+            <span className="text-sm font-black leading-none tracking-tight text-[#111827] uppercase">Proteger</span>
+            <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">Operacional</span>
           </div>
         </div>
       </SidebarHeader>

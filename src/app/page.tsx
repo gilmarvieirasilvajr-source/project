@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -6,23 +7,41 @@ import Link from "next/link"
 import { CalendarDays, ArrowRight, Users, ClipboardList, MapPin } from "lucide-react"
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
+import Image from "next/image";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 export default function Home() {
   const db = useFirestore();
   const funcionariosQuery = useMemoFirebase(() => collection(db, 'funcionarios'), [db]);
   const { data: employees } = useCollection(funcionariosQuery);
+  const logo = PlaceHolderImages.find(img => img.id === 'app-logo');
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-8 max-w-6xl mx-auto px-4">
-      <div className="text-center space-y-4">
-        <h1 className="text-5xl font-black tracking-tighter text-header-dark uppercase">
-          Gestão de Escalas
-        </h1>
-        <div className="bg-header-dark text-white inline-block px-4 py-1 rounded text-lg font-bold">
-          Vigilância Patrimonial - Unidade Centro
+      <div className="text-center space-y-6">
+        <div className="flex justify-center mb-2">
+          <div className="relative h-32 w-48">
+            {logo && (
+              <Image 
+                src={logo.imageUrl} 
+                alt={logo.description} 
+                fill 
+                className="object-contain"
+                data-ai-hint={logo.imageHint}
+              />
+            )}
+          </div>
         </div>
-        <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-          Sistema centralizado para controle de plantões, escalas mensais e produtividade da equipe de segurança.
+        <div className="space-y-2">
+          <h1 className="text-5xl font-black tracking-tighter text-header-dark uppercase">
+            Gestão Operacional
+          </h1>
+          <div className="bg-header-dark text-white inline-block px-4 py-1 rounded text-lg font-bold uppercase">
+            Unidade Centro - PB
+          </div>
+        </div>
+        <p className="text-muted-foreground text-lg max-w-2xl mx-auto font-medium">
+          Controle centralizado de escalas, produtividade e custos da Proteger Segurança Patrimonial.
         </p>
       </div>
 
@@ -52,7 +71,7 @@ export default function Home() {
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Visualize a planilha completa de Abril 2026. Controle de turnos ORDIN, FOLGA e EXTRA.
+              Visualize a planilha completa de turnos operacionais. Controle de turnos ORDIN, FOLGA e EXTRA.
             </p>
             <Button asChild className="w-full bg-header-dark hover:bg-orange-600 font-bold py-5">
               <Link href="/monthly" className="flex items-center justify-center gap-2">
@@ -102,10 +121,10 @@ export default function Home() {
 
       <div className="w-full bg-muted/30 p-8 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center text-center space-y-2">
         <p className="text-lg font-medium text-header-dark italic">
-          "A eficácia da segurança começa com uma escala bem organizada."
+          "Cuidando de você e dos seus bens!"
         </p>
         <p className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
-          Sistema de Gestão Operacional v2.0
+          Proteger Segurança Patrimonial v2.0
         </p>
       </div>
     </div>
