@@ -13,6 +13,7 @@ import { doc, setDoc, getDocs, collection } from 'firebase/firestore';
 import { toast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { logAction } from '@/firebase/logging';
+import { APP_VERSION } from '@/lib/version';
 
 export default function LoginPage() {
   const { user } = useUser();
@@ -215,12 +216,13 @@ export default function LoginPage() {
             </Button>
           </form>
         </CardContent>
-        <CardFooter className="bg-slate-50 border-t justify-center py-6 rounded-b-lg">
-          <div className="text-center space-y-1">
-            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-              Acesso Padrão: admin / admin
-            </p>
-          </div>
+        <CardFooter className="bg-slate-50 border-t flex-col items-center py-6 rounded-b-lg gap-2">
+          <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+            Acesso Padrão: admin / admin
+          </p>
+          <span className="text-[8px] font-black uppercase text-slate-300">
+            Plataforma v{APP_VERSION}
+          </span>
         </CardFooter>
       </Card>
     </div>

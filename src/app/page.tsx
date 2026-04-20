@@ -7,6 +7,7 @@ import Link from "next/link"
 import { CalendarDays, ArrowRight, Users, ClipboardList, MapPin } from "lucide-react"
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
+import { APP_VERSION } from "@/lib/version";
 
 export default function Home() {
   const db = useFirestore();
@@ -112,8 +113,8 @@ export default function Home() {
         <p className="text-lg font-medium text-header-dark italic">
           "Cuidando de você e dos seus bens!"
         </p>
-        <p className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
-          Proteger Segurança Patrimonial v2.0
+        <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">
+          Proteger Segurança Patrimonial v{APP_VERSION}
         </p>
       </div>
     </div>

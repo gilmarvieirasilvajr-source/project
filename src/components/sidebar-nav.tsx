@@ -33,6 +33,7 @@ import {
 import { Button } from "./ui/button"
 import { toast } from "@/hooks/use-toast"
 import { logAction } from "@/firebase/logging"
+import { APP_VERSION } from "@/lib/version"
 
 const menuItems = [
   { icon: ClipboardList, label: "Lançamento Diário", href: "/daily" },
@@ -124,7 +125,7 @@ export function SidebarNav() {
           )}
         </SidebarMenu>
       </SidebarContent>
-      <SidebarFooter className="p-4 border-t">
+      <SidebarFooter className="p-4 border-t space-y-4">
         {supervisorRole ? (
           <div className="space-y-2">
             <div className="px-2 py-2 bg-green-50 rounded-md border border-green-100 flex items-center gap-2">
@@ -151,6 +152,11 @@ export function SidebarNav() {
             </Link>
           </SidebarMenuButton>
         )}
+        <div className="text-center">
+          <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
+            Versão {APP_VERSION}
+          </span>
+        </div>
       </SidebarFooter>
     </Sidebar>
   )
