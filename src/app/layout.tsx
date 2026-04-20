@@ -34,13 +34,13 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => { 
+    setMounted(true); 
+  }, []);
 
   const isLoginPage = pathname === '/login';
-  const isProtectedPath = !isLoginPage;
 
   useEffect(() => {
-    // Inicia login anônimo se não houver usuário para garantir que o Firestore sempre tenha um contexto auth
     if (mounted && !isUserLoading && !user) {
       initiateAnonymousSignIn(auth);
     }
@@ -54,30 +54,28 @@ function AuthBarrier({ children }: { children: React.ReactNode }) {
   const { data: supervisorRole, isLoading: loadingRole } = useDoc(supervisorRef);
 
   useEffect(() => {
-    // Redireciona para o login se estiver em área protegida mas não possuir papel de gestão
-    if (mounted && !isUserLoading && !loadingRole && isProtectedPath && user && !supervisorRole) {
+    if (mounted && !isUserLoading && !loadingRole && user && !supervisorRole && !isLoginPage) {
       router.push('/login');
     }
-  }, [user, isUserLoading, loadingRole, supervisorRole, isProtectedPath, router, mounted]);
+  }, [user, isUserLoading, loadingRole, supervisorRole, isLoginPage, router, mounted]);
 
   if (!mounted) return null;
 
-  // 1. Espera o Firebase inicializar o estado de auth
-  if (isUserLoading) return <LoadingScreen />;
-
-  // 2. Espera o login (mesmo que anônimo) completar para evitar erros de permissão nas páginas
-  if (!user) return <LoadingScreen />;
-
-  // 3. Se for a página de login, libera agora que temos o contexto de usuário
+  // Libera a página de login imediatamente para evitar travamentos
   if (isLoginPage) return <>{children}</>;
 
-  // 4. Se for rota protegida, valida se o usuário tem a role necessária
-  if (isProtectedPath) {
+  // Carregamento inicial do Firebase Auth
+  if (isUserLoading) return <LoadingScreen />;
+
+  // Aguarda o login anônimo ou real
+  if (!user) return <LoadingScreen />;
+
+  // Se for rota protegida, aguarda a verificação da role
+  if (!supervisorRole) {
     if (loadingRole) return <LoadingScreen />;
-    if (!supervisorRole) {
-      // Mostra loading enquanto o router.push('/login') processa o redirecionamento
-      return <LoadingScreen />;
-    }
+    // Se não tiver role e não for login, o useEffect acima fará o redirect
+    // Enquanto isso, mostramos o loading para não vazar conteúdo protegido
+    return <LoadingScreen />;
   }
 
   return <>{children}</>;
