@@ -11,7 +11,8 @@
         "cargo": { "type": "string", "enum": ["VIGILANTE", "SUPERVISOR", "COORDENADOR", "ADMINISTRACAO", "DIRETOR"] },
         "contratoId": { "type": "string", "description": "ID do contrato/divisão ao qual o funcionário pertence." },
         "dataAdmissao": { "type": "string", "format": "date" },
-        "senha": { "type": "string", "description": "Senha de acesso para cargos de gestão." }
+        "senha": { "type": "string", "description": "Senha de acesso para cargos de gestão." },
+        "salario": { "type": "number", "description": "Salário fixo para cargos de gestão." }
       },
       "required": ["id", "nome", "cargo"]
     },

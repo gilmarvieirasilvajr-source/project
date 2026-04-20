@@ -43,11 +43,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, Pencil, Trash2, Loader2, Search, Database, Lock, Briefcase, Tags } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, Search, Database, Lock, Briefcase, Tags, DollarSign } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { logAction } from '@/firebase/logging';
 
-const AUTHORIZED_ROLES = ['SUPERVISOR', 'ADMINISTRACAO', 'DIRETOR'];
+const AUTHORIZED_ROLES = ['SUPERVISOR', 'COORDENADOR', 'ADMINISTRACAO', 'DIRETOR'];
 
 export default function EmployeesPage() {
   const db = useFirestore();
@@ -60,13 +60,13 @@ export default function EmployeesPage() {
   
   const [selectedEmployee, setSelectedEmployee] = useState<any>(null);
   const [employeeToDelete, setEmployeeToDelete] = useState<string | null>(null);
-  const [isLoadingBatch, setIsLoadingBatch] = useState(false);
   
   // Estados do formulário de funcionário
   const [name, setName] = useState('');
   const [role, setRole] = useState('VIGILANTE');
   const [password, setPassword] = useState('');
   const [contratoId, setContratoId] = useState('NONE');
+  const [salary, setSalary] = useState('');
 
   // Estados do formulário de contrato
   const [newContratoName, setNewContratoName] = useState('');
@@ -106,6 +106,7 @@ export default function EmployeesPage() {
 
     if (AUTHORIZED_ROLES.includes(role)) {
       data.senha = password || 'admin';
+      data.salario = salary ? Number(salary) : 0;
     }
 
     setDoc(docRef, data)
@@ -138,8 +139,10 @@ export default function EmployeesPage() {
 
     if (AUTHORIZED_ROLES.includes(role)) {
       data.senha = password;
+      data.salario = salary ? Number(salary) : 0;
     } else {
       delete data.senha;
+      delete data.salario;
     }
 
     setDoc(docRef, data, { merge: true })
@@ -194,6 +197,7 @@ export default function EmployeesPage() {
     setRole('VIGILANTE');
     setPassword('');
     setContratoId('NONE');
+    setSalary('');
   };
 
   const openEditDialog = (emp: any) => {
@@ -202,6 +206,7 @@ export default function EmployeesPage() {
     setRole(emp.cargo);
     setPassword(emp.senha || '');
     setContratoId(emp.contratoId || 'NONE');
+    setSalary(emp.salario?.toString() || '');
     setIsEditDialogOpen(true);
   };
 
@@ -301,11 +306,19 @@ export default function EmployeesPage() {
                 </div>
                 
                 {AUTHORIZED_ROLES.includes(role) && (
-                  <div className="space-y-2 bg-slate-50 p-3 rounded-lg border-2 border-dashed">
-                    <Label className="flex items-center gap-2 text-[10px] font-black uppercase text-header-dark">
-                      <Lock className="h-3 w-3" /> Senha Operacional
-                    </Label>
-                    <Input type="password" placeholder="Defina a senha para acesso" value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded-lg border-2 border-dashed">
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2 text-[10px] font-black uppercase text-header-dark">
+                        <Lock className="h-3 w-3" /> Senha Operacional
+                      </Label>
+                      <Input type="password" placeholder="Senha" value={password} onChange={(e) => setPassword(e.target.value)} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2 text-[10px] font-black uppercase text-header-dark">
+                        <DollarSign className="h-3 w-3" /> Salário Mensal
+                      </Label>
+                      <Input type="number" placeholder="0.00" value={salary} onChange={(e) => setSalary(e.target.value)} />
+                    </div>
                   </div>
                 )}
                 <DialogFooter><Button type="submit" className="w-full bg-[#111827] font-bold">SALVAR REGISTRO</Button></DialogFooter>
@@ -416,11 +429,19 @@ export default function EmployeesPage() {
             </div>
 
             {AUTHORIZED_ROLES.includes(role) && (
-              <div className="space-y-2 bg-slate-50 p-3 rounded-lg border-2 border-dashed">
-                <Label className="flex items-center gap-2 text-[10px] font-black uppercase text-header-dark">
-                  <Lock className="h-3 w-3" /> Senha Operacional
-                </Label>
-                <Input type="password" placeholder="Defina a nova senha" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded-lg border-2 border-dashed">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2 text-[10px] font-black uppercase text-header-dark">
+                    <Lock className="h-3 w-3" /> Senha Operacional
+                  </Label>
+                  <Input type="password" placeholder="Senha" value={password} onChange={(e) => setPassword(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2 text-[10px] font-black uppercase text-header-dark">
+                    <DollarSign className="h-3 w-3" /> Salário Mensal
+                  </Label>
+                  <Input type="number" placeholder="0.00" value={salary} onChange={(e) => setSalary(e.target.value)} />
+                </div>
               </div>
             )}
             <DialogFooter><Button type="submit" className="w-full bg-[#111827] font-bold uppercase">Atualizar Dados</Button></DialogFooter>

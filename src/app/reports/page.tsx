@@ -27,7 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, Trophy, Briefcase } from "lucide-react";
+import { Loader2, BarChart3, TrendingUp, UserCheck, Printer, Trophy, Briefcase, DollarSign, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
 
 export default function ReportsPage() {
@@ -61,21 +61,36 @@ export default function ReportsPage() {
     const filteredEntries = entries.filter(e => e.data && e.data.startsWith(selectedMonth));
     
     return employees.map(emp => {
+      const isShiftBased = emp.cargo === 'VIGILANTE';
       const empEntries = filteredEntries.filter(e => e.funcionarioId === emp.id);
-      const ordin = empEntries.filter(e => e.tipoTurnoId === 'ORDIN').length;
-      const extra = empEntries.filter(e => e.tipoTurnoId === 'EXTRA').length;
-      const valorTotalOrdinario = ordin * valorOrdinario;
-      const valorTotalExtra = extra * valorExtra;
       
-      return {
-        ...emp,
-        ordin,
-        extra,
-        total: ordin + extra,
-        valorTotalOrdinario,
-        valorTotalExtra,
-        valorTotalGeralEmp: valorTotalOrdinario + valorTotalExtra
-      };
+      if (isShiftBased) {
+        const ordin = empEntries.filter(e => e.tipoTurnoId === 'ORDIN').length;
+        const extra = empEntries.filter(e => e.tipoTurnoId === 'EXTRA').length;
+        const valorTotalOrdinario = ordin * valorOrdinario;
+        const valorTotalExtra = extra * valorExtra;
+        
+        return {
+          ...emp,
+          type: 'SHIFT',
+          ordin,
+          extra,
+          total: ordin + extra,
+          valorTotalOrdinario,
+          valorTotalExtra,
+          valorTotalGeralEmp: valorTotalOrdinario + valorTotalExtra
+        };
+      } else {
+        // Gestão - Salário Fixo
+        return {
+          ...emp,
+          type: 'SALARY',
+          ordin: 0,
+          extra: 0,
+          total: 0,
+          valorTotalGeralEmp: Number(emp.salario) || 0
+        };
+      }
     }).sort((a, b) => a.nome.localeCompare(b.nome));
   }, [selectedMonth, employees, entries, valorOrdinario, valorExtra]);
 
@@ -92,8 +107,8 @@ export default function ReportsPage() {
     
     return Object.entries(grouped).map(([cId, members]) => {
       const contrato = contratos?.find(c => c.id === cId);
-      const subOrdin = members.reduce((acc, curr) => acc + curr.ordin, 0);
-      const subExtra = members.reduce((acc, curr) => acc + curr.extra, 0);
+      const subOrdin = members.reduce((acc, curr) => acc + (curr.ordin || 0), 0);
+      const subExtra = members.reduce((acc, curr) => acc + (curr.extra || 0), 0);
       const subValor = members.reduce((acc, curr) => acc + curr.valorTotalGeralEmp, 0);
       
       return {
@@ -108,13 +123,13 @@ export default function ReportsPage() {
     }).sort((a, b) => a.nome.localeCompare(b.nome));
   }, [stats, contratos]);
 
-  const totalGeralOrdinCount = stats.reduce((acc, curr) => acc + curr.ordin, 0);
-  const totalGeralExtraCount = stats.reduce((acc, curr) => acc + curr.extra, 0);
-  const totalGeralPlantõesCount = totalGeralOrdinCount + totalGeralExtraCount;
+  const totalGeralOrdinCount = stats.filter(s => s.type === 'SHIFT').reduce((acc, curr) => acc + curr.ordin, 0);
+  const totalGeralExtraCount = stats.filter(s => s.type === 'SHIFT').reduce((acc, curr) => acc + curr.extra, 0);
+  const totalGeralSalariosGestao = stats.filter(s => s.type === 'SALARY').reduce((acc, curr) => acc + curr.valorTotalGeralEmp, 0);
   const valorTotalGeral = stats.reduce((acc, curr) => acc + curr.valorTotalGeralEmp, 0);
 
-  const mostProductive = stats.length > 0 && totalGeralPlantõesCount > 0
-    ? [...stats].sort((a, b) => b.total - a.total)[0] 
+  const mostProductive = stats.filter(s => s.type === 'SHIFT').length > 0
+    ? [...stats.filter(s => s.type === 'SHIFT')].sort((a, b) => b.total - a.total)[0] 
     : null;
 
   const handleConfirmPrint = () => {
@@ -139,9 +154,9 @@ export default function ReportsPage() {
           <div className="space-y-1">
             <h1 className="text-2xl font-black text-header-dark flex items-center gap-2 uppercase tracking-tighter">
               <BarChart3 className="h-6 w-6 text-primary" />
-              Produtividade por Contrato
+              Relatório de Produtividade e Gestão
             </h1>
-            <p className="text-xs text-muted-foreground font-bold uppercase">Relatório Financeiro: R$ {valorOrdinario}/ORD e R$ {valorExtra}/EXT</p>
+            <p className="text-xs text-muted-foreground font-bold uppercase">Base: R$ {valorOrdinario}/ORD e R$ {valorExtra}/EXT | Salários Gestão Fixos</p>
           </div>
           
           <div className="flex flex-wrap gap-4">
@@ -167,10 +182,10 @@ export default function ReportsPage() {
         </Button>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
         <Card className="border-2 shadow-sm border-orange-100">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Total Unidade (Ordinários)</CardTitle>
+            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Plantões Ordinários</CardTitle>
             <UserCheck className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
@@ -179,16 +194,27 @@ export default function ReportsPage() {
         </Card>
         <Card className="border-2 shadow-sm border-red-100">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Total Unidade (Extras)</CardTitle>
+            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Plantões Extras</CardTitle>
             <TrendingUp className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-red-600">{totalGeralExtraCount}</div>
           </CardContent>
         </Card>
+        <Card className="border-2 shadow-sm border-emerald-100">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Total Salários Gestão</CardTitle>
+            <DollarSign className="h-4 w-4 text-emerald-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-black text-emerald-600">
+              {totalGeralSalariosGestao.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+            </div>
+          </CardContent>
+        </Card>
         <Card className="border-2 shadow-sm bg-slate-50 border-blue-100">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Destaque do Mês</CardTitle>
+            <CardTitle className="text-[10px] font-black uppercase text-slate-500">Destaque Operacional</CardTitle>
             <Trophy className="h-4 w-4 text-yellow-600" />
           </CardHeader>
           <CardContent>
@@ -196,79 +222,115 @@ export default function ReportsPage() {
               {mostProductive ? mostProductive.nome : "---"}
             </div>
             <p className="text-[9px] font-bold text-muted-foreground uppercase">
-              {mostProductive ? `${mostProductive.total} Plantões Totais` : "Sem dados"}
+              {mostProductive ? `${mostProductive.total} Plantões` : "Sem dados"}
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {groups.map((group) => (
-        <div key={group.id} className="space-y-4">
-          <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-lg border-2 border-slate-100">
-            <div className="p-2 bg-header-dark rounded text-white">
-              <Briefcase className="h-4 w-4" />
-            </div>
-            <div className="flex-1">
-              <h2 className="text-sm font-black uppercase text-header-dark">{group.nome}</h2>
-              <div className="flex gap-4 mt-1">
-                <span className="text-[9px] font-bold text-slate-500 uppercase">Plantões: <span className="text-slate-900">{group.subTotal}</span></span>
-                <span className="text-[9px] font-bold text-slate-500 uppercase">Custo: <span className="text-slate-900">{group.subValor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span></span>
+      {groups.map((group) => {
+        const shiftMembers = group.members.filter(m => m.type === 'SHIFT');
+        const salaryMembers = group.members.filter(m => m.type === 'SALARY');
+        
+        return (
+          <div key={group.id} className="space-y-6">
+            <div className="flex items-center gap-3 bg-slate-50 p-4 rounded-lg border-2 border-slate-100">
+              <div className="p-2 bg-header-dark rounded text-white">
+                <Briefcase className="h-4 w-4" />
+              </div>
+              <div className="flex-1">
+                <h2 className="text-sm font-black uppercase text-header-dark">{group.nome}</h2>
+                <div className="flex gap-4 mt-1">
+                  <span className="text-[9px] font-bold text-slate-500 uppercase">Custo Total da Divisão: <span className="text-slate-900">{group.subValor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span></span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="bg-white border-2 rounded-xl overflow-hidden shadow-sm">
-            <Table>
-              <TableHeader className="bg-slate-50/50">
-                <TableRow className="border-b">
-                  <TableHead className="font-black uppercase text-[10px] text-slate-900 h-10">Vigilante</TableHead>
-                  <TableHead className="text-center font-black uppercase text-[10px] text-slate-900">Ord</TableHead>
-                  <TableHead className="text-center font-black uppercase text-[10px] text-slate-900">Ext</TableHead>
-                  <TableHead className="text-center font-black uppercase text-[10px] text-slate-900 bg-slate-50">Total</TableHead>
-                  <TableHead className="text-right font-black uppercase text-[10px] text-slate-900 bg-slate-50">Geral (R$)</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {group.members.map((item) => (
-                  <TableRow key={item.id} className="hover:bg-muted/10 transition-colors border-b last:border-0">
-                    <TableCell className="font-bold text-slate-900 py-3 uppercase text-[11px]">{item.nome}</TableCell>
-                    <TableCell className="text-center font-black text-orange-600">{item.ordin}</TableCell>
-                    <TableCell className="text-center font-black text-red-600">{item.extra}</TableCell>
-                    <TableCell className="text-center font-black bg-slate-50/50">{item.total}</TableCell>
-                    <TableCell className="text-right font-black bg-slate-50/50 text-slate-900">
-                      {item.valorTotalGeralEmp.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-              <TableFooter className="bg-slate-100/50 font-black">
-                <TableRow>
-                  <TableCell className="uppercase text-[10px]">Subtotal {group.nome.split(' ')[0]}</TableCell>
-                  <TableCell className="text-center text-orange-600">{group.subOrdin}</TableCell>
-                  <TableCell className="text-center text-red-600">{group.subExtra}</TableCell>
-                  <TableCell className="text-center text-slate-900">{group.subTotal}</TableCell>
-                  <TableCell className="text-right text-header-dark">
-                    {group.subValor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                  </TableCell>
-                </TableRow>
-              </TableFooter>
-            </Table>
+            {shiftMembers.length > 0 && (
+              <div className="bg-white border-2 rounded-xl overflow-hidden shadow-sm">
+                <div className="bg-slate-50/50 p-3 border-b flex items-center gap-2">
+                  <UserCheck className="h-4 w-4 text-orange-500" />
+                  <span className="text-[10px] font-black uppercase">Equipe Operacional (Plantões)</span>
+                </div>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-b">
+                      <TableHead className="font-black uppercase text-[10px] text-slate-900 h-10">Vigilante</TableHead>
+                      <TableHead className="text-center font-black uppercase text-[10px] text-slate-900">Ord</TableHead>
+                      <TableHead className="text-center font-black uppercase text-[10px] text-slate-900">Ext</TableHead>
+                      <TableHead className="text-center font-black uppercase text-[10px] text-slate-900">Total</TableHead>
+                      <TableHead className="text-right font-black uppercase text-[10px] text-slate-900">Geral (R$)</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {shiftMembers.map((item) => (
+                      <TableRow key={item.id} className="hover:bg-muted/10 transition-colors border-b last:border-0">
+                        <TableCell className="font-bold text-slate-900 py-3 uppercase text-[11px]">{item.nome}</TableCell>
+                        <TableCell className="text-center font-black text-orange-600">{item.ordin}</TableCell>
+                        <TableCell className="text-center font-black text-red-600">{item.extra}</TableCell>
+                        <TableCell className="text-center font-black">{item.total}</TableCell>
+                        <TableCell className="text-right font-black text-slate-900">
+                          {item.valorTotalGeralEmp.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+
+            {salaryMembers.length > 0 && (
+              <div className="bg-white border-2 rounded-xl overflow-hidden shadow-sm">
+                <div className="bg-slate-50/50 p-3 border-b flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                  <span className="text-[10px] font-black uppercase">Corpo de Gestão e Administrativo (Salário Fixo)</span>
+                </div>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-b">
+                      <TableHead className="font-black uppercase text-[10px] text-slate-900 h-10">Colaborador</TableHead>
+                      <TableHead className="font-black uppercase text-[10px] text-slate-900">Cargo</TableHead>
+                      <TableHead className="text-right font-black uppercase text-[10px] text-slate-900">Salário (R$)</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {salaryMembers.map((item) => (
+                      <TableRow key={item.id} className="hover:bg-muted/10 transition-colors border-b last:border-0">
+                        <TableCell className="font-bold text-slate-900 py-3 uppercase text-[11px]">{item.nome}</TableCell>
+                        <TableCell className="font-bold text-slate-500 uppercase text-[9px]">{item.cargo}</TableCell>
+                        <TableCell className="text-right font-black text-emerald-600">
+                          {item.valorTotalGeralEmp.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                  <TableFooter className="bg-emerald-50/50">
+                    <TableRow>
+                      <TableCell colSpan={2} className="uppercase text-[9px] font-black">Total Gestão {group.nome.split(' ')[0]}</TableCell>
+                      <TableCell className="text-right text-emerald-700 font-black">
+                        {salaryMembers.reduce((acc, curr) => acc + curr.valorTotalGeralEmp, 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              </div>
+            )}
           </div>
-        </div>
-      ))}
+        );
+      })}
 
       <div className="mt-8 bg-header-dark p-6 rounded-xl text-white flex flex-col md:flex-row justify-between items-center gap-6 shadow-xl">
         <div className="space-y-1 text-center md:text-left">
-          <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Consolidado Geral da Unidade</p>
-          <h3 className="text-2xl font-black uppercase tracking-tighter">Totalização Financeira</h3>
+          <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Consolidado Mensal Unificado</p>
+          <h3 className="text-2xl font-black uppercase tracking-tighter">Custo Operacional Geral</h3>
         </div>
         <div className="flex gap-8 items-center">
           <div className="text-center">
             <p className="text-[9px] font-bold uppercase opacity-60">Total Plantões</p>
-            <p className="text-xl font-black">{totalGeralPlantõesCount}</p>
+            <p className="text-xl font-black">{totalGeralOrdinCount + totalGeralExtraCount}</p>
           </div>
           <div className="text-center bg-white/10 p-4 rounded-lg border border-white/20">
-            <p className="text-[9px] font-bold uppercase opacity-60">Valor Total Unidade</p>
+            <p className="text-[9px] font-bold uppercase opacity-60">Impacto Financeiro Total</p>
             <p className="text-3xl font-black text-green-400">
               {valorTotalGeral.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
             </p>
@@ -281,7 +343,7 @@ export default function ReportsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Gerar PDF do Relatório?</AlertDialogTitle>
             <AlertDialogDescription>
-              Confirme a geração do relatório de produtividade agrupado por contratos.
+              Confirme a geração do relatório financeiro consolidado, incluindo plantões operacionais e folha de gestão.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
