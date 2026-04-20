@@ -36,7 +36,9 @@ export default function LoginPage() {
       return;
     }
 
-    if (!supervisorName.trim()) {
+    const nameUpper = supervisorName.trim().toUpperCase();
+
+    if (!nameUpper) {
       toast({ variant: "destructive", title: "Erro", description: "Por favor, informe seu nome." });
       return;
     }
@@ -44,15 +46,30 @@ export default function LoginPage() {
     setLoading(true);
     
     try {
-      // 1. Busca todos os funcionários para validar o nome e o cargo
+      // 1. Verificação do Usuário Padrão (Override)
+      if (nameUpper === 'ADMIN' && password === 'admin') {
+        const supervisorRef = doc(db, 'roles_supervisor', user.uid);
+        await setDoc(supervisorRef, { 
+          id: user.uid, 
+          role: 'ADMINISTRACAO',
+          name: 'ADMINISTRADOR PADRÃO',
+          funcionarioId: 'ROOT_ADMIN',
+          lastLogin: new Date().toISOString()
+        }, { merge: true });
+
+        toast({ title: "Acesso Autorizado", description: "Bem-vindo, Administrador!" });
+        router.push('/');
+        return;
+      }
+
+      // 2. Busca todos os funcionários para validar o acesso normal
       const employeesSnap = await getDocs(collection(db, 'funcionarios'));
       const employees = employeesSnap.docs.map(d => d.data());
       
       const foundEmployee = employees.find(emp => 
-        emp.nome.trim().toUpperCase() === supervisorName.trim().toUpperCase()
+        emp.nome.trim().toUpperCase() === nameUpper
       );
 
-      // Se não houver funcionários no banco, permitimos o primeiro acesso para bootstrap com a senha 'admin'
       const isEmptyDB = employees.length === 0;
 
       if (!isEmptyDB) {
@@ -84,32 +101,32 @@ export default function LoginPage() {
           return;
         }
       } else {
-        // Se o banco estiver vazio, permitimos entrar com qualquer nome e senha 'admin' para configurar
-        if (password !== 'admin') {
-          toast({ variant: "destructive", title: "Senha Incorreta", description: "Para o primeiro acesso, utilize a senha 'admin'." });
-          setLoading(false);
-          return;
-        }
+        // Se o banco estiver vazio e não for o admin/admin hardcoded
+        toast({ 
+          variant: "destructive", 
+          title: "Banco Vazio", 
+          description: "Utilize o usuário padrão 'admin' e senha 'admin' para o primeiro acesso." 
+        });
+        setLoading(false);
+        return;
       }
 
-      // 2. Se validado ou se for o primeiro acesso, cria a role de sessão
+      // 3. Cria a role de sessão para o funcionário encontrado
       const supervisorRef = doc(db, 'roles_supervisor', user.uid);
       await setDoc(supervisorRef, { 
         id: user.uid, 
-        role: foundEmployee?.cargo || 'ADMINISTRACAO',
-        name: foundEmployee?.nome || supervisorName.trim().toUpperCase(),
-        funcionarioId: foundEmployee?.id || 'ROOT',
+        role: foundEmployee?.cargo,
+        name: foundEmployee?.nome,
+        funcionarioId: foundEmployee?.id,
         lastLogin: new Date().toISOString()
       }, { merge: true });
 
       toast({
         title: "Acesso Autorizado",
-        description: `Bem-vindo, ${foundEmployee?.nome || supervisorName}!`,
+        description: `Bem-vindo, ${foundEmployee?.nome}!`,
       });
 
-      setTimeout(() => {
-        router.push('/');
-      }, 500);
+      router.push('/');
     } catch (error) {
       console.error(error);
       toast({
@@ -132,7 +149,7 @@ export default function LoginPage() {
           </div>
           <CardTitle className="text-3xl font-black uppercase tracking-tighter text-header-dark">Portal de Acesso</CardTitle>
           <CardDescription className="font-bold text-slate-500 uppercase text-[10px] tracking-[0.2em]">
-            Restrito: Supervisão, Adm e Direção
+            Identificação de Gestão
           </CardDescription>
         </CardHeader>
         <CardContent className="py-8 space-y-6">
@@ -140,17 +157,17 @@ export default function LoginPage() {
             <AlertCircle className="h-4 w-4 text-blue-600" />
             <AlertTitle className="text-[10px] font-black uppercase text-blue-700">Aviso de Segurança</AlertTitle>
             <AlertDescription className="text-[9px] font-bold text-blue-600 uppercase leading-tight">
-              Apenas usuários com cargos de gestão cadastrados podem acessar.
+              Apenas Supervisores, Administrativos e Diretores autorizados.
             </AlertDescription>
           </Alert>
 
           <form onSubmit={handleLogin} className="space-y-6">
             <div className="space-y-2">
               <Label className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-500">
-                <UserCircle className="h-3 w-3" /> Nome Completo
+                <UserCircle className="h-3 w-3" /> Identificação
               </Label>
               <Input 
-                placeholder="DIGITE SEU NOME CONFORME O CADASTRO" 
+                placeholder="DIGITE SEU NOME OU 'ADMIN'" 
                 value={supervisorName}
                 onChange={(e) => setSupervisorName(e.target.value)}
                 className="h-14 border-2 font-bold focus:ring-header-dark uppercase"
@@ -160,7 +177,7 @@ export default function LoginPage() {
 
             <div className="space-y-2">
               <Label className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-500">
-                <Lock className="h-3 w-3" /> Senha Operacional
+                <Lock className="h-3 w-3" /> Senha
               </Label>
               <Input 
                 type="password" 
@@ -181,7 +198,7 @@ export default function LoginPage() {
                 <Loader2 className="h-6 w-6 animate-spin" />
               ) : (
                 <div className="flex items-center gap-2">
-                  Validar Acesso
+                  Acessar Portal
                   <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
                 </div>
               )}
@@ -191,10 +208,7 @@ export default function LoginPage() {
         <CardFooter className="bg-slate-50 border-t justify-center py-6 rounded-b-lg">
           <div className="text-center space-y-1">
             <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-              Identifique-se para liberar as funcionalidades
-            </p>
-            <p className="text-[8px] font-bold text-slate-300 uppercase">
-              Vigilância Patrimonial • Gestão v2.2
+              Acesso Padrão: admin / admin
             </p>
           </div>
         </CardFooter>
