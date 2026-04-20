@@ -97,7 +97,7 @@ export function SidebarNav() {
                 data-ai-hint={logo.imageHint}
               />
             ) : (
-              <LayoutGrid className="h-6 w-6 text-header-dark" />
+              <ShieldCheck className="h-6 w-6 text-header-dark" />
             )}
           </div>
           <div className="flex flex-col">
