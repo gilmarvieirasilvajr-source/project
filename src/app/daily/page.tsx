@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { 
   Dialog, 
   DialogContent, 
@@ -16,7 +17,7 @@ import {
   DialogTrigger,
   DialogFooter
 } from "@/components/ui/dialog";
-import { Loader2, Pin, Database, ClipboardList, Plus, MapPin, Share2 } from "lucide-react";
+import { Loader2, Pin, Database, ClipboardList, Plus, MapPin, Share2, X, UserPlus } from "lucide-react";
 import { format, isValid } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/hooks/use-toast";
@@ -70,22 +71,20 @@ export default function DailyLaunchPage() {
     return employees?.sort((a, b) => a.nome.localeCompare(b.nome)) || [];
   }, [employees]);
 
-  const handleAssignmentChange = (postoId: string, periodo: 'DIA' | 'NOITE', employeeId: string) => {
-    if (!db) return;
-    const docId = `${postoId}_${selectedDate}_${periodo}`;
+  const handleAddAssignment = (postoId: string, periodo: 'DIA' | 'NOITE', employeeId: string) => {
+    if (!db || employeeId === 'NONE') return;
+    
+    // ID único incluindo o ID do funcionário para permitir múltiplos vigilantes
+    const docId = `${postoId}_${selectedDate}_${periodo}_${employeeId}`;
     const docRef = doc(db, 'escalasDiarias', docId);
 
-    if (employeeId === 'NONE') {
-      deleteDoc(docRef)
-        .then(() => {
-          logAction(db, supervisorName || 'Supervisor', 'REMOVER ESCALA', `Removeu escala do posto ${postoId} (${periodo}) em ${selectedDate}`);
-        })
-        .catch(async () => {
-          errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' }));
-        });
+    // Verificar se o vigilante já está nesse exato posto/período
+    if (dayEntries?.some(e => e.id === docId)) {
+      toast({ variant: "destructive", title: "Já escalado", description: "Este vigilante já está neste posto." });
       return;
     }
 
+    // Verificar conflitos em outros postos no mesmo dia
     const conflito = dayEntries?.find(e => e.funcionarioId === employeeId && e.postoId !== postoId);
     if (conflito) {
       const nomeP = postos?.find(p => p.id === conflito.postoId)?.nome || "outro posto";
@@ -93,26 +92,40 @@ export default function DailyLaunchPage() {
       return;
     }
 
-    const jaTem = dayEntries?.some(e => e.funcionarioId === employeeId && e.id !== docId);
+    // Se já está no mesmo posto mas em outro turno, ou vice-versa
+    const jaTemHoje = dayEntries?.some(e => e.funcionarioId === employeeId && e.id !== docId);
+
     const data = {
       id: docId,
       postoId,
       data: selectedDate,
       funcionarioId: employeeId,
-      tipoTurnoId: jaTem ? 'EXTRA' : 'ORDIN',
+      tipoTurnoId: jaTemHoje ? 'EXTRA' : 'ORDIN',
       periodo,
       updatedAt: new Date().toISOString()
     };
 
     setDoc(docRef, data, { merge: true })
       .then(() => {
-        logAction(db, supervisorName || 'Supervisor', 'LANÇAR ESCALA', `Escalou ${employees?.find(e => e.id === employeeId)?.nome} no posto ${postoId} (${periodo}) em ${selectedDate}`);
+        logAction(db, supervisorName || 'Supervisor', 'LANÇAR ESCALA', `Escalou ${employees?.find(e => e.id === employeeId)?.nome} no posto ${postoId} (${periodo})`);
+        toast({ title: jaTemHoje ? "Extra Lançado" : "Vigilante Adicionado" });
       })
       .catch(async () => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'write', requestResourceData: data }));
       });
-    
-    toast({ title: jaTem ? "Extra Lançado" : "Escala Atualizada" });
+  };
+
+  const handleRemoveAssignment = (docId: string, employeeName: string) => {
+    if (!db) return;
+    const docRef = doc(db, 'escalasDiarias', docId);
+    deleteDoc(docRef)
+      .then(() => {
+        logAction(db, supervisorName || 'Supervisor', 'REMOVER ESCALA', `Removeu ${employeeName} da escala.`);
+        toast({ title: "Removido", description: `${employeeName} saiu da escala.` });
+      })
+      .catch(async () => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' }));
+      });
   };
 
   const handleAddPost = async () => {
@@ -151,15 +164,22 @@ export default function DailyLaunchPage() {
     text += `Supervisor: _${supervisorName || "Não informado"}_\n\n`;
     
     sortedPostos.forEach(p => {
-      const dayE = dayEntries.find(e => e.postoId === p.id && e.periodo === 'DIA');
-      const nightE = dayEntries.find(e => e.postoId === p.id && e.periodo === 'NOITE');
+      const dayE = dayEntries.filter(e => e.postoId === p.id && e.periodo === 'DIA');
+      const nightE = dayEntries.filter(e => e.postoId === p.id && e.periodo === 'NOITE');
       
-      const dayName = employees?.find(e => e.id === dayE?.funcionarioId)?.nome || "VAGO";
-      const nightName = employees?.find(e => e.id === nightE?.funcionarioId)?.nome || "VAGO";
+      const dayNames = dayE.map(e => {
+        const name = employees?.find(emp => emp.id === e.funcionarioId)?.nome || "VAGO";
+        return `${name}${e.tipoTurnoId === 'EXTRA' ? ' (EXTRA)' : ''}`;
+      }).join(', ') || "VAGO";
+
+      const nightNames = nightE.map(e => {
+        const name = employees?.find(emp => emp.id === e.funcionarioId)?.nome || "VAGO";
+        return `${name}${e.tipoTurnoId === 'EXTRA' ? ' (EXTRA)' : ''}`;
+      }).join(', ') || "VAGO";
 
       text += `*${p.nome.toUpperCase()}*\n`;
-      text += `☀️ DIA: ${dayName}${dayE?.tipoTurnoId === 'EXTRA' ? ' (EXTRA)' : ''}\n`;
-      text += `🌙 NOITE: ${nightName}${nightE?.tipoTurnoId === 'EXTRA' ? ' (EXTRA)' : ''}\n\n`;
+      text += `☀️ DIA: ${dayNames}\n`;
+      text += `🌙 NOITE: ${nightNames}\n\n`;
     });
 
     const encodedText = encodeURIComponent(text);
@@ -254,37 +274,59 @@ export default function DailyLaunchPage() {
 
         <div className="divide-y-2">
           {sortedPostos.map((p) => {
-            const dayE = dayEntries?.find(e => e.postoId === p.id && e.periodo === 'DIA');
-            const nightE = dayEntries?.find(e => e.postoId === p.id && e.periodo === 'NOITE');
             return (
-              <div key={p.id} className="p-4 space-y-3">
+              <div key={p.id} className="p-4 space-y-4">
                 <div className="flex items-center gap-2 text-sm font-black uppercase">
                   <Pin className="h-4 w-4 text-slate-400 rotate-45" />
                   *{p.nome}*
                 </div>
-                <div className="grid grid-cols-1 gap-2 pl-6">
+                <div className="space-y-4 pl-6">
                   {['DIA', 'NOITE'].map((per) => {
-                    const entry = per === 'DIA' ? dayE : nightE;
-                    const emp = sortedEmployees.find(e => e.id === entry?.funcionarioId);
+                    const periodEntries = dayEntries?.filter(e => e.postoId === p.id && e.periodo === per) || [];
                     return (
-                      <div key={per} className="flex items-center gap-3">
-                        <span className="text-[10px] font-bold text-slate-400 w-12">{per}:</span>
-                        <div className="flex-1 max-w-[250px] print:hidden">
-                          <Select value={entry?.funcionarioId || 'NONE'} onValueChange={(val) => handleAssignmentChange(p.id, per as any, val)}>
-                            <SelectTrigger className="h-7 text-[10px] uppercase font-bold border-none bg-slate-50">
-                              <SelectValue placeholder="Selecione..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="NONE">VAGO</SelectItem>
-                              {sortedEmployees.map(e => (
-                                <SelectItem key={e.id} value={e.id}>{e.nome}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                      <div key={per} className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-black text-slate-400 w-12 uppercase">{per}:</span>
+                          <div className="flex-1 max-w-[200px]">
+                            <Select onValueChange={(val) => handleAddAssignment(p.id, per as any, val)} value="NONE">
+                              <SelectTrigger className="h-8 text-[9px] uppercase font-black border-2 bg-slate-50">
+                                <SelectValue placeholder="ADICIONAR VIGILANTE..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="NONE" disabled>SELECIONE PARA ADICIONAR</SelectItem>
+                                {sortedEmployees.map(e => (
+                                  <SelectItem key={e.id} value={e.id}>{e.nome}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
                         </div>
-                        <div className="flex flex-col">
-                          <span className="hidden print:inline text-[11px] font-black uppercase">{emp?.nome || "VAGO"}</span>
-                          {entry?.tipoTurnoId === 'EXTRA' && <span className="text-[8px] font-black text-red-600 uppercase leading-none">(EXTRA)</span>}
+                        
+                        <div className="flex flex-wrap gap-2 pl-14">
+                          {periodEntries.map(entry => {
+                            const emp = employees?.find(e => e.id === entry.funcionarioId);
+                            return (
+                              <Badge 
+                                key={entry.id} 
+                                variant="outline" 
+                                className="flex items-center gap-2 py-1 px-3 border-2 border-slate-200 bg-white"
+                              >
+                                <div className="flex flex-col">
+                                  <span className="text-[10px] font-black uppercase">{emp?.nome || "DESCONHECIDO"}</span>
+                                  {entry.tipoTurnoId === 'EXTRA' && <span className="text-[7px] text-red-600 font-black leading-none">EXTRA</span>}
+                                </div>
+                                <button 
+                                  onClick={() => handleRemoveAssignment(entry.id, emp?.nome || '')}
+                                  className="text-slate-400 hover:text-red-500 transition-colors"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </Badge>
+                            );
+                          })}
+                          {periodEntries.length === 0 && (
+                            <span className="text-[9px] font-bold text-slate-300 italic uppercase">POSTO VAGO</span>
+                          )}
                         </div>
                       </div>
                     );
